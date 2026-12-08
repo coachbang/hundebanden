@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Gry og Hundebanden</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{overscroll-behavior:none}
+body{margin:0;background:#0d2b1d;color:#fff;font:18px/1.4 "Avenir Next",system-ui,sans-serif;display:flex;justify-content:center;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#game{position:relative;width:min(960px,100vw,calc((100vh - 195px)*1.6))}
+#bar{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px;min-height:60px;font-weight:700;flex-wrap:wrap}
+#felt{position:relative}
+canvas{touch-action:none;display:block;width:100%;border-radius:12px}
+#touch{position:absolute;inset:0;touch-action:none;display:none}
+.touch #touch{display:block}
+#besked{display:flex;gap:16px;align-items:center;justify-content:center;min-height:120px;font-size:34px;line-height:1.25;font-weight:800;letter-spacing:2px;text-align:center}
+#besked.smaa{letter-spacing:1px;font-size:38px}
+button{font:inherit;font-weight:700;color:#fff;background:#24573c;border:3px solid transparent;border-radius:12px;padding:8px 15px;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:hover{background:#31744f}
+button:focus-visible{outline:3px solid #fff}
+button.go{background:#c2410c;font-size:24px}
+button.on{border-color:#ffd54a}
+#over{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:safe center;text-align:center;background:#0a1f15f2;padding:20px;overflow:auto;border-radius:12px;-webkit-user-select:text;user-select:text}
+#over h1{font-size:50px;line-height:1.1;margin:0;color:#ffd54a}
+#over p,#over ol{margin:0}
+#over li.ny{color:#ffd54a;font-weight:800}
+.rk{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.lyd{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;width:100%}
+.lyd div{display:flex;align-items:center;justify-content:space-between;background:#153a28;border-radius:10px;padding:4px 10px}
+.lyd button{padding:4px 9px}
+.hvem{display:flex;flex-direction:column;align-items:center;min-width:150px;padding:14px}.hvem b{font-size:56px;line-height:1.2}.hvem small{opacity:.85}
+.av button{font-size:34px}
+.butik{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;width:100%}
+.butik button{display:flex;flex-direction:column;align-items:center;padding:10px}.butik b{font-size:48px;line-height:1.2}
+.butik button.paa{border-color:#ffd54a;background:#31744f}.butik button.dyr{opacity:.5}
+input,select,textarea{font:inherit;font-size:22px;padding:8px 12px;border-radius:10px;border:0}
+textarea{font-size:13px;width:100%;height:90px;font-family:ui-monospace,monospace}
+.bj{width:min(320px,80%);height:16px;border-radius:8px;background:#153a28;overflow:hidden}.bj i{display:block;height:100%;background:#ffd54a}
+#home{color:#fff;text-decoration:none;font-weight:700;background:#24573c;border-radius:12px;padding:8px 12px}
+[hidden]{display:none!important}
+</style></head><body><div id="game">
+<div id="bar"><a id="home" href="index.html">⬅ Forside</a><span id="bane"></span><span id="skud"></span><span id="point"></span><span class="rk"><button id="musik" aria-label="Musik">🎵</button><button id="mute">Lyd til</button><button id="pause" aria-label="Pause">⏸</button><button id="stop">Stop spil</button></span></div>
+<div id="felt"><canvas id="c" width="960" height="600"></canvas><div id="touch"></div></div>
+<div id="besked"><span id="tekst"></span><button id="help" hidden>🔊 H</button></div>
+<div id="over"></div></div>
+<!-- Spillogikken (fælles for 2D og 3D) -->
+<script>
+/* logik/data.js */
+// === LOGIK: DATA. Alle tal, ord, sætninger, verdener og historie-tekster, I kan skrue på, står her ===
+// Ingen tegning og ingen skærm her. Både 2D og 3D bruger filen.
+var TAL={hundFart:210,redning:100,foersteForsoeg:50,selv:25,puf:10,maxPuf:12,boss:500,bossOpgaver:4,skat:150,hjaelpere:3,hjaelperVent:1.6,smaaFraTrin:3};
+// Ordene er valgt efter dansk begynderundervisning. Tallet er trin:
+// 1 korte lydrette, 2 to konsonanter i starten, 3 lange lydrette, 4 bogstaver med en anden lyd, 5 stumme/dobbelte bogstaver, 6 sammensatte ord
+var TING=[['IS','🍦',1,'EN'],['BIL','🚗',1,'EN'],['BUS','🚌',1,'EN'],['SOL','☀️',1,'EN'],['KO','🐄',1,'EN'],['BI','🐝',1,'EN'],['ÆG','🥚',1,'ET'],['KAT','🐈',1,'EN'],['LYS','🕯️',1,'ET'],['HAJ','🦈',1,'EN'],['HAT','🎩',1,'EN'],['GRIS','🐖',2,'EN'],['FRØ','🐸',2,'EN'],['FLY','✈️',2,'ET'],['SKO','👟',2,'EN'],['STOL','🪑',2,'EN'],['SKE','🥄',2,'EN'],['SKY','☁️',2,'EN'],['BANAN','🍌',3,'EN'],['TOMAT','🍅',3,'EN'],['ROBOT','🤖',3,'EN'],['UFO','🛸',3,'EN'],['SOFA','🛋️',3,'EN'],['GIRAF','🦒',3,'EN'],['KAMEL','🐫',3,'EN'],['TULIPAN','🌷',3,'EN'],['ELEFANT','🐘',3,'EN'],['MIKROFON','🎤',3,'EN'],['OST','🧀',4,'EN'],['SOK','🧦',4,'EN'],['KOP','☕',4,'EN'],['BOG','📕',4,'EN'],['TOG','🚂',4,'ET'],['BÅD','⛵',4,'EN'],['BRØD','🍞',4,'ET'],['RING','💍',4,'EN'],['FISK','🐟',4,'EN'],['KAGE','🍰',4,'EN'],['ÆBLE','🍎',4,'ET'],['BOLD','⚽',5,'EN'],['SPAND','🪣',5,'EN'],['HÅND','✋',5,'EN'],['HVAL','🐋',5,'EN'],['HJERTE','❤️',5,'ET'],['KASSE','📦',5,'EN'],['TROMME','🥁',5,'EN'],['BALLON','🎈',5,'EN'],['NØGLE','🔑',5,'EN'],['PÆRE','🍐',5,'EN'],['REGNBUE','🌈',6,'EN'],['BRANDBIL','🚒',6,'EN'],['SNEMAND','⛄',6,'EN'],['VANDMELON','🍉',6,'EN'],['GULEROD','🥕',6,'EN'],['EDDERKOP','🕷️',6,'EN'],['MARIEHØNE','🐞',6,'EN'],['SOMMERFUGL','🦋',6,'EN'],['TANDBØRSTE','🪥',6,'EN'],['SKILDPADDE','🐢',6,'EN']];
+var STEDER=[['HUS','🏠',1,'ET'],['BÅL','🔥',1,'ET'],['MÅL','🥅',1,'ET'],['TRÆ','🌳',2,'ET'],['STEN','🪨',2,'EN'],['KAKTUS','🌵',3,'EN'],['HOTEL','🏨',3,'ET'],['TELT','⛺',4,'ET'],['SVAMP','🍄',4,'EN'],['SLOT','🏰',4,'ET'],['BJERG','⛰️',5,'ET'],['PALME','🌴',5,'EN'],['JULETRÆ','🎄',6,'ET']];
+var DYR=[['MUS','🐭',1,'EN'],['KANIN','🐰',3,'EN'],['RÆV','🦊',4,'EN'],['SLANGE','🐍',5,'EN']];
+var ALLE=TING.concat(STEDER,DYR);
+var RANG=['Hvalp','Sporhund','Vagthund','Redningshund','Førerhund','Jungleleder'];
+var KAN=2,NYTTRIN=.8; // 2 rigtige i træk = kan ordet. 80 % af trinets ord = næste trin
+// valg = hvor mange ting at vælge imellem, dyr = antal, fart = dyrenes fart
+// opg: t = skyd til en ting, s = find et sted, d = skyd det rigtige dyr, b = boss
+var BANER=[{valg:3,dyr:2,fart:35,opg:'ttt'},{valg:4,dyr:3,fart:42,opg:'tst'},{valg:4,dyr:4,fart:48,opg:'dstd'},{valg:5,dyr:4,fart:55,opg:'tdst'},{valg:5,dyr:4,fart:60,opg:'tsb'}];
+// Én verden og én boss pr. rang. Hver verden har sine egne baner, unger, buske og toneart. bg = farve pr. bane
+var VERDENER=[{navn:'Junglen',baner:['Junglens kant','Den grønne sti','Abernes lysning','Den dybe jungle','Løvens klippe'],unger:['🐵','🐯','🦥','🐆'],busk:'🌿',tone:1,bg:['#2f7d4b','#27734f','#3a7a3a','#1c5c46','#7a6a2d'],blad:'#ffffff12'},
+ {navn:'Sumpen',baner:['Sumpens bred','Sivstien','Åkandesøen','Den tågede mose','Krokodillens ø'],unger:['🦆','🦫','🦦','🦩'],busk:'🪷',tone:.89,bg:['#46694a','#3d6046','#4a5d3a','#36553f','#5b5a33'],blad:'#c8ff9a14'},
+ {navn:'Ørkenen',baner:['Oasen','Klitterne','Den tørre kløft','Den hede slette','Ørnens tinde'],unger:['🦙','🐐','🐓','🦨'],busk:'🌾',tone:1.12,bg:['#c79a55','#bd8f4e','#c4a060','#b0844a','#a5703c'],blad:'#ffffff1c'},
+ {navn:'Floden',baner:['Flodbredden','Vadestedet','Vandfaldet','Flodens slynger','Flodhestens pøl'],unger:['🐃','🦓','🐂','🦬'],busk:'🎋',tone:.94,bg:['#3f7f74','#367569','#2f6d6a','#2a6260','#4d6b4a'],blad:'#bff6ff18'},
+ {navn:'Isen',baner:['Isflagen','Snemarken','Den frosne sø','Isgrotten','Isbjørnens hule'],unger:['🐧','🦭','🦣','🦌'],busk:'🧊',tone:1.19,bg:['#8fbcd4','#86b3cc','#9cc6dc','#7aa8c2','#93aac4'],blad:'#ffffff30'},
+ {navn:'Vulkanen',baner:['Vulkanens fod','Askestien','Den varme dal','Lavafloden','Dragens krater'],unger:['🦖','🦕','🐣','🦇'],busk:'🍂',tone:.84,bg:['#6a3b30','#62362c','#704333','#5a2f28','#7a2f22'],blad:'#ffb06614'}];
+var BOSSER=[{e:'🦁',n:'LØVEN',fart:55},{e:'🐊',n:'KROKODILLEN',fart:70},{e:'🦅',n:'ØRNEN',fart:75},{e:'🦛',n:'FLODHESTEN',fart:45},{e:'🐻‍❄️',n:'ISBJØRNEN',fart:60},{e:'🐉',n:'DRAGEN',fart:65}];
+// === HISTORIEN: trækkes tilfældigt for hvert spil og læses op. {B}/{b} = bossen, {F}/{f} = fortælleren, {v} = verden, {sted} = næste bane
+var FORTAELLERE=[['🦜','papegøjen Pip'],['🦉','uglen Ulla'],['🐦','fuglen Fie'],['🦇','flagermusen Frede']];
+var TIDER=['En mørk nat','En regnfuld morgen','Midt i en stor fødselsdag','Lige før sommerfesten','En blæsende eftermiddag','Tidligt en solskinsdag'];
+var MOTIVER=[{start:'{B} var så sulten, at den tog alt, hvad den kunne finde.',slut:'Hundebanden delte deres madpakker med {b}. Nu er {b} mæt og glad.'},
+ {start:'{B} havde ingen venner. Den tog ungernes ting, så nogen ville komme hen til den.',slut:'Nu har {b} fået det, den ønskede sig mest: venner.'},
+ {start:'{B} ville være konge over hele {v}.',slut:'{B} fandt ud af, at det er sjovere at være ven end konge.'},
+ {start:'{B} kedede sig og lavede ballade for sjov.',slut:'Nu leger {b} med ungerne i stedet for at lave ballade.'},
+ {start:'{B} var bange for mørket og gemte sig med alle ungernes ting.',slut:'{B} er ikke bange mere. Hundebanden passer på den.'},
+ {start:'{B} havde mistet sin yndlingsbamse og ledte efter den overalt.',slut:'Buller fandt bamsen under en busk. {B} krammede den og grinede.'}];
+var KAPITLER=[['Sporet fører videre til {sted}.','{F} flyver i forvejen og finder vej til {sted}.','Små fodspor i jorden viser vejen til {sted}.'],
+ ['Ved {sted} holder {b}s bande vagt.','Der er stille ved {sted}. Alt for stille ...','{F} hvisker: Jeg kan høre unger ved {sted}!'],
+ ['Hundebanden vokser. Nu går turen til {sted}.','Det bliver mørkere ved {sted}. Buller logrer modigt.','En lille unge peger: Den vej, til {sted}!'],
+ ['Nu skal Hundebanden møde {b} ved {sted}!','Jorden ryster. {B} venter ved {sted}.','Det store brøl kommer fra {sted}. Er I klar?']];
+var SKUD=[{navn:'Kødben',vent:.5,antal:1,r:16},{navn:'Hurtige ben',vent:.28,antal:1,r:16},{navn:'To ben',vent:.4,antal:2,r:16},{navn:'Tre ben',vent:.4,antal:3,r:16},{navn:'Kæmpeben',vent:.35,antal:1,r:34}];
+// Butikken: sted = hvor på hunden. Man betaler med stjerner fra sine spil
+var PYNT=[{id:'kasket',e:'🧢',navn:'Kasket',sted:'hoved',pris:1200},{id:'sloejfe',e:'🎀',navn:'Sløjfe',sted:'hoved',pris:1600},{id:'briller',e:'🕶️',navn:'Solbriller',sted:'oejne',pris:2400},
+ {id:'toerklaede',e:'🧣',navn:'Halstørklæde',sted:'hals',pris:3200},{id:'blomst',e:'🌸',navn:'Blomst',sted:'hoved',pris:3600},{id:'hjelm',e:'⛑️',navn:'Hjelm',sted:'hoved',pris:4800},
+ {id:'brille2',e:'🥽',navn:'Dykkerbriller',sted:'oejne',pris:5600},{id:'medalje',e:'🏅',navn:'Medalje',sted:'hals',pris:6400},{id:'hue',e:'🎓',navn:'Studenterhue',sted:'hoved',pris:8000},
+ {id:'slips',e:'👔',navn:'Fin skjorte',sted:'hals',pris:9600},{id:'krone',e:'👑',navn:'Krone',sted:'hoved',pris:14000}];
+// Sætninger pr. trin. @ = det rigtige (med EN/ET), # = et forkert. Små ord er fra de 120 hyppigste, så vidt muligt
+var SAET={t:[['SE @','JEG VIL SE @','HAR DU @?'],['KAN DU SE @?','MÅ JEG FÅ @?','JEG VIL HAVE @'],['GIV MIG @ NU','HVOR ER DER @?','HAR DU SET @?'],['JEG VIL HAVE @, IKKE #','KAN DU SE @ TIL MIG?','MÅ VI FÅ @ MED HJEM?'],['JEG VIL IKKE HAVE #, MEN @','VI VIL SÅ GERNE HAVE @','HVIS DU GIVER MIG @, BLIVER JEG GLAD'],['GIV MIG IKKE #. GIV MIG @','MIN FAR HAR TABT @. KAN DU FINDE DEN?','JEG HAR SET #, MEN NU VIL JEG SE @']],
+ s:[['JEG ER VED @','DU SER MIG VED @'],['JEG BOR VED @','GÅ HEN TIL @'],['FIND MIG VED @','KOM HEN TIL @'],['JEG ER VED @, IKKE VED #','DU KAN FINDE MIG VED @'],['JEG ER IKKE VED #, MEN VED @','JEG BLEV VÆK VED @'],['GÅ HEN TIL @, SÅ FINDER DU MIG','JEG VAR VED #, MEN NU ER JEG VED @']],
+ d:[['@ HAR MIG'],['@ TOG MIG'],['HJÆLP! @ HAR MIG'],['DET ER @ OG IKKE #, DER HAR MIG','HJÆLP! JEG ER HOS @'],['JEG BLEV TAGET AF @'],['DET VAR IKKE #, DER TOG MIG. DET VAR @']],
+ b:[['LØVEN VIL SE @'],['LØVEN VIL HAVE @'],['LØVEN VIL HAVE @ NU'],['LØVEN VIL HAVE @, IKKE #'],['LØVEN VIL IKKE HAVE #, MEN @'],['LØVEN BLIVER GLAD, HVIS DEN FÅR @']]};
+
+</script>
+<script>
+/* logik/regler.js */
+// === LOGIK: REGLER. Den fælles spillogik for 2D og 3D ===
+// Ingen tegning, ingen lyd og ingen skærm her. Logikken fortæller, hvad der skete, med hand('navn') i EV:
+// 'skud','puf','ja','nej','av','hent','hjem' = lyde, 'bar' = opdatér linjen, 'gem' = gem brugere, 'bane' = banen er klaret.
+// faelles/loop.js tager imod dem. Robotten i værktøj/test kører denne fil uden browser.
+var EV=[];function hand(e){EV.push(e)}
+// Gem/hent er tomme her; faelles/tilstand.js erstatter dem med rigtig lagring i browseren
+var brugere=[],bru=null;function hent(k,d){return d}function gem(){}function gemB(){hand('gem')}
+function nyBruger(navn,av){var b={id:Date.now(),navn:navn,av:av,trin:1,ord:{},rek:[],sidst:null,spil:null};
+ // Første bruger arver det, der blev spillet i version 1
+ if(!brugere.length){b.rek=hent('ghb-rekord',[]);b.sidst=hent('ghb-sidst',null);var g=hent('ghb-ord',{});for(var w in g)b.ord[w]={s:g[w]<1?1:0,n:1}}
+ ret(b);brugere.push(b);gemB();return b}
+// Ældre brugere får de nye felter. Startpenge = bedste spil, så man kan købe noget med det samme
+function ret(b){if(!b.venner)b.venner=[];if(b.reddetI==null)b.reddetI=0;if(b.penge==null)b.penge=b.rek&&b.rek[0]?b.rek[0].p:0;if(!b.pynt)b.pynt={ejer:[],paa:{}};return b}
+function st(w){return bru.ord[w]||{s:0,n:0}}
+function kan(w){return st(w[0]).s>=KAN}
+function andel(t){var l=ALLE.filter(function(w){return w[2]==t});return l.filter(kan).length/l.length}
+function ordv(k){var x=st(k);return x.n&&!x.s?4:x.s>=KAN?.3:2}
+var nyRang=false;
+function laer(w,godt){var x=st(w);bru.ord[w]={s:godt?x.s+1:x.s>=KAN?1:0,n:x.n+1};if(bru.trin<6&&andel(bru.trin)>=NYTTRIN){bru.trin++;nyRang=true}gemB()}
+function vaelg(liste){var sum=0,i;for(i=0;i<liste.length;i++)sum+=ordv(liste[i][0]);var r=Math.random()*sum;for(i=0;i<liste.length;i++){r-=ordv(liste[i][0]);if(r<=0)return liste[i]}return liste[liste.length-1]}
+function bland(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.random()*(i+1)|0,t=a[i];a[i]=a[j];a[j]=t}return a}
+function faelles(a,b){var n=0;for(var i=0;i<b.length;i++)if(a.indexOf(b[i])>=0)n++;return n}
+// På svære baner ligner de forkerte ord det rigtige lidt
+function valgFor(w,liste,n){var rest=bland(liste.filter(function(x){return x[0]!=w[0]}));if(bru.trin>1)rest.sort(function(a,b){return faelles(w[0],b[0])-faelles(w[0],a[0])});return bland([w].concat(rest.slice(0,n-1)))}
+function lavSaetning(type,w,andre){var n=bland(andre.filter(function(x){return x!=w&&x[2]<=bru.trin}))[0],t=bru.trin-1;
+ var l=SAET[type][t].concat(t?SAET[type][t-1]:[]).filter(function(f){return n||f.indexOf('#')<0});
+ var f=l[Math.random()*l.length|0]||SAET[type][0][0];
+ if(/DEN\?$/.test(f)&&w[3]=='ET')f=f.replace('DEN?','DET?');
+ if(boss)f=f.replace('LØVEN',bossV.n);
+ return f.replace('@',w[3]+' '+w[0]).replace('#',n?n[3]+' '+n[0]:'')}
+// Fra Vagthund: små bogstaver som i skolens bøger, stort i starten af sætningen
+function vis(t){if(!bru||bru.trin<TAL.smaaFraTrin)return t;return t.toLowerCase().replace(/(^|[.!?]\s+)(\S)/g,function(m,a,b){return a+b.toUpperCase()})}
+
+
+// === SPILLET ===
+var HJEM={x:85,y:300},hist=null,hund=null,hund2=null,dyr=[],skud=[],ting=[],reddet=[],unge=null,opg=null,opgNr=0,nr=0,point=0,baneStart=0,stime=0,puf=0,boss=null,bossV=null,prik=[],buske=[],tid=0,verd=0,sidst='',seneste=[],slutBane=false,toSpillere=0;
+function hunde(){return hund2?[hund,hund2]:[hund]}
+function tilf(n){return Math.random()*n|0}
+// Ny historie: verden og boss står fast hele spillet; resten trækkes tilfældigt
+function nyHist(){return{v:bru.trin-1,m:tilf(MOTIVER.length),t:tilf(TIDER.length),f:tilf(FORTAELLERE.length),k:KAPITLER.map(function(l){return tilf(l.length)}),r:0}}
+function noter(p,n){if(!p)return 0;var id=Date.now();bru.rek.push({id:id,p:p,b:n+1});bru.rek.sort(function(a,b){return b.p-a.p});bru.rek=bru.rek.slice(0,5);bru.sidst=p;gemB();return id}
+function nyHund(x,y,e){return{x:x,y:y,dx:1,dy:0,svim:0,fri:1,koel:0,e:e}}
+// Gør bane n klar (skærmen kalder den fra startBane)
+function nyBane(n){nr=n;baneStart=point;opgNr=0;puf=0;reddet=[];dyr=[];skud=[];prik=[];boss=null;bossV=null;tid=0;slutBane=false;
+ verd=hist.v;hund=nyHund(150,270,'🐶');hund2=toSpillere?nyHund(150,340,'🐕'):null;
+ for(var i=0;i<BANER[n].dyr;i++)nytDyr(DYR[i%4]);lavBuske();nyOpgave()}
+function nytDyr(d){dyr.push({d:d,x:560+Math.random()*350,y:60+Math.random()*480,v:Math.random()*6.28,ryst:0,m:1.5,ind:1})}
+function pladser(n){var a=[];for(var x=0;x<4;x++)for(var y=0;y<3;y++)a.push({x:300+x*180+Math.random()*50-25,y:110+y*190+Math.random()*40-20});return bland(a).slice(0,n)}
+// Skat: én af tre buske langs kanten gemmer en pose guld
+function lavBuske(){buske=bland([270,420,570,720,870]).slice(0,3).map(function(x,i){return{x:x+Math.random()*30-15,y:i%2?574:30,ryst:0,skat:false,pose:false}});buske[Math.random()*3|0].skat=true}
+function nyOpgave(){var B=BANER[nr],type=B.opg[opgNr],liste=type=='s'?STEDER:type=='d'?DYR:TING,kanL=liste.filter(function(w){return w[2]<=bru.trin});
+ if(type=='d')kanL=kanL.filter(function(w){return w[0]!=sidst});
+ if(!kanL.length){type='t';liste=TING;kanL=liste.filter(function(w){return w[2]<=bru.trin})}
+ if(type=='b'&&!boss){bossV=BOSSER[verd];boss={x:850,y:300,trin:0,svim:2}}
+ // Ikke de samme ord lige efter hinanden. Mest ord, der ikke sidder endnu, og lidt repetition
+ var ubrugt=kanL.filter(function(w){return seneste.indexOf(w[0])<0});if(!ubrugt.length)ubrugt=kanL;
+ var nye=ubrugt.filter(function(w){return !kan(w)});if(nye.length&&Math.random()<.8)ubrugt=nye;
+ var w=vaelg(ubrugt);sidst=w[0];seneste.push(w[0]);if(seneste.length>4)seneste.shift();
+ opg={type:type,w:w,fejl:0,hjalp:false,trin:'find'};ting=[];unge=null;
+ if(type=='d'){DYR.forEach(function(d){if(!dyr.some(function(x){return x.d==d&&x.m>0}))nytDyr(d)})}
+ else{var v=valgFor(w,liste,B.valg),p=pladser(v.length);ting=v.map(function(q,i){return{w:q,x:p[i].x,y:p[i].y,ryst:0}})}
+ opg.tekst=lavSaetning(type,w,type=='d'?DYR:ting.map(function(t){return t.w}));
+ if(type=='t')unge={e:ungeFor(),x:880,y:300,fanget:true,ejer:null};
+ hand('bar')}
+function ungeFor(){var U=VERDENER[verd].unger;return U[(nr+opgNr)%U.length]}
+function rigtigt(x,y){
+ laer(opg.w[0],!opg.fejl&&!opg.hjalp);
+ if(!opg.fejl){stime++;plus(TAL.foersteForsoeg+(opg.hjalp?0:TAL.selv)+Math.min(stime,10)*5,x,y)}
+ hand('ja');
+ if(opg.type=='b'){boss.trin++;boss.svim=3;if(boss.trin>=TAL.bossOpgaver){plus(TAL.boss,boss.x,boss.y);prikker(boss.x,boss.y,'💛');baneKlaret()}else nyOpgave();return}
+ opg.trin='hent';ting=[];
+ if(!unge)unge={e:ungeFor(),x:x,y:y};
+ unge.fanget=false;unge.ejer=null;hand('bar')}
+function forkert(t){t.ryst=.7;opg.fejl++;stime=0;hand('nej');prikker(t.x,t.y-40,'❌',1);}
+function plus(n,x,y){point+=n;prik.push({e:'+'+n,x:x,y:y-20,vx:0,vy:-45,t:1.2});hand('bar')}
+function prikker(x,y,e,n){for(var i=0;i<(n||7);i++)prik.push({e:e,x:x,y:y,vx:n==1?0:Math.random()*200-100,vy:n==1?-30:Math.random()*-140,t:.9})}
+function skyd(h){if(h.koel>0||h.svim>0)return;var S=SKUD[nr];h.koel=S.vent;var v=Math.atan2(h.dy,h.dx);
+ for(var i=0;i<S.antal;i++){var a=v+(i-(S.antal-1)/2)*.22;skud.push({x:h.x,y:h.y,vx:Math.cos(a)*520,vy:Math.sin(a)*520,t:1.4,r:S.r})}hand('skud')}
+function afst(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function naermest(p){var hs=hunde().filter(function(h){return !h.fri});if(!hs.length)return null;return hs.reduce(function(a,b){return afst(a,p)<afst(b,p)?a:b})}
+function puffet(d){prikker(d.x,d.y,'💨');hand('puf');d.m=-2.5;if(puf<TAL.maxPuf){puf++;plus(TAL.puf,d.x,d.y)}}
+function bevaeg(h,inp,dt){h.svim=Math.max(0,h.svim-dt);h.fri=Math.max(0,h.fri-dt);h.koel-=dt;
+ var l=Math.hypot(inp.x,inp.y);
+ if(l>.15&&!h.svim){var f=Math.min(1,l);h.dx=inp.x/l;h.dy=inp.y/l;h.x=kl(h.x+h.dx*f*TAL.hundFart*dt,30,930);h.y=kl(h.y+h.dy*f*TAL.hundFart*dt,30,570)}
+ if(inp.skyd)skyd(h)}
+// Reddede unger går bag hunden og skyder af og til efter dyr (ikke når man skal vælge det rigtige dyr)
+function hjaelpere(){return reddet.filter(function(r){return r.hj})}
+function trin(dt,inp,inp2){if(slutBane)return;tid+=dt;
+ bevaeg(hund,inp,dt);if(hund2)bevaeg(hund2,inp2,dt);
+ var foran=hund;hjaelpere().forEach(function(r){var q=afst(r,foran);if(q>42){var k=Math.min(q-42,300*dt)/q;r.x+=(foran.x-r.x)*k;r.y+=(foran.y-r.y)*k}foran=r;
+  r.koel-=dt;if(r.koel<0&&!(opg.type=='d'&&opg.trin=='find')){var m=dyr.filter(function(d){return d.m>0&&afst(d,r)<300})[0];if(m){r.koel=TAL.hjaelperVent;var a=Math.atan2(m.y-r.y,m.x-r.x);skud.push({x:r.x,y:r.y,vx:Math.cos(a)*420,vy:Math.sin(a)*420,t:1,r:9,hj:true})}}});
+ dyr.forEach(function(d){d.ryst=Math.max(0,d.ryst-dt);
+  if(d.m<=0){d.m+=dt;if(d.m>0){d.x=930;d.y=60+Math.random()*480;d.m=1}return}
+  d.ind=Math.max(0,d.ind-dt);d.v+=(Math.random()-.5)*3*dt;
+  var f=BANER[nr].fart,h=naermest(d);if(h&&afst(d,h)<170&&opg.type!='d')d.v=Math.atan2(h.y-d.y,h.x-d.x);
+  d.x+=Math.cos(d.v)*f*dt;d.y+=Math.sin(d.v)*f*dt;
+  if(d.x<210||d.x>930||d.y<40||d.y>560){d.x=kl(d.x,210,930);d.y=kl(d.y,40,560);d.v=Math.atan2(300-d.y,570-d.x)}
+  hunde().forEach(function(h){if(afst(d,h)<38&&!h.fri&&!d.ind)stoed(h)})});
+ if(boss){boss.svim=Math.max(0,boss.svim-dt);var h=naermest(boss);if(!boss.svim&&h){var a=Math.atan2(h.y-boss.y,h.x-boss.x);boss.x=kl(boss.x+Math.cos(a)*bossV.fart*dt,240,900);boss.y=kl(boss.y+Math.sin(a)*bossV.fart*dt,60,540)}
+  hunde().forEach(function(h){if(afst(boss,h)<62&&!h.fri){stoed(h);boss.svim=2.5}})}
+ var foer=opg;
+ for(var i=skud.length-1;i>=0;i--){var s=skud[i];s.x+=s.vx*dt;s.y+=s.vy*dt;s.t-=dt;if(ramt(s)||s.t<0||s.x<0||s.x>960||s.y<0||s.y>600)skud.splice(i,1);if(slutBane||opg!=foer)break}
+ if(slutBane)return;
+ if(opg!=foer)skud=[];
+ ting.forEach(function(t){t.ryst=Math.max(0,t.ryst-dt)});
+ buske.forEach(function(b,j){b.ryst=Math.max(0,b.ryst-dt);if(b.pose&&hunde().some(function(h){return afst(h,b)<50}))fundet(j)});
+ if(unge&&!unge.fanget&&opg.trin=='hent'){
+  if(!unge.ejer){var h2=hunde().filter(function(h){return afst(unge,h)<48&&!h.svim})[0];if(h2){unge.ejer=h2;hand('hent');hand('bar')}}
+  if(unge.ejer){var o=unge.ejer,q=afst(unge,o);if(q>45){var k=Math.min(q-45,260*dt)/q;unge.x+=(o.x-unge.x)*k;unge.y+=(o.y-unge.y)*k}
+   if(afst(o,HJEM)<85)hjemme()}}
+ for(i=prik.length-1;i>=0;i--){var p=prik[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.t-=dt;if(p.t<0)prik.splice(i,1)}}
+function kl(v,a,b){return Math.max(a,Math.min(b,v))}
+// Hunden kan ikke tabe: den bliver kun svimmel, og ungen bliver siddende
+function stoed(h){h.svim=.9;h.fri=3;hand('av');prikker(h.x,h.y-30,'💫',3);if(unge&&unge.ejer==h){unge.ejer=null;hand('bar')}}
+function nyHjaelper(e,x,y){var hj=hjaelpere().length<TAL.hjaelpere;reddet.push({e:e,hj:hj,x:x,y:y,koel:1});return hj}
+function fundet(j){var b=buske[j];buske.splice(j,1);plus(TAL.skat,b.x,b.y);prikker(b.x,b.y,'✨');hand('hjem');nyHjaelper('🦔',b.x,b.y)}
+function ramt(s){var i;
+ for(i=0;i<dyr.length;i++){var d=dyr[i];if(d.m>0&&afst(s,d)<24+s.r){
+  if(opg.type=='d'&&opg.trin=='find'){if(s.hj)return true;if(d.d==opg.w){puffet(d);rigtigt(d.x,d.y)}else if(!d.ryst)forkert(d)}
+  else puffet(d);return true}}
+ if(s.hj)return false;
+ if(opg.trin=='find')for(i=0;i<ting.length;i++){var t=ting[i];if(afst(s,t)<26+s.r){if(t.w==opg.w){prikker(t.x,t.y,'✨');rigtigt(t.x,t.y)}else if(!t.ryst)forkert(t);return true}}
+ if(boss&&afst(s,boss)<45+s.r){boss.svim=Math.max(boss.svim,.8);prikker(s.x,s.y,'💨',2);return true}
+ for(i=0;i<buske.length;i++){var b=buske[i];if(!b.pose&&afst(s,b)<26+s.r){if(b.skat){b.pose=true;prikker(b.x,b.y,'🍃',5);hand('ja')}else{prikker(b.x,b.y,'🍃',5);buske.splice(i,1);hand('puf')}return true}}
+ return false}
+function hjemme(){bru.reddetI++;hist.r++;plus(TAL.redning,unge.ejer.x,unge.ejer.y);prikker(HJEM.x,HJEM.y,'💛');nyHjaelper(unge.e,HJEM.x,HJEM.y);unge=null;opgNr++;hand('hjem');
+ if(opgNr>=BANER[nr].opg.length)baneKlaret();else nyOpgave()}
+function baneKlaret(){slutBane=true;skud=[];hand('bane')}
+
+function hn(n){return n.charAt(0)+n.slice(1).toLowerCase()}
+function stort(t){return t.replace(/(^|[.!?]\s+)(\S)/g,function(m,a,b){return a+b.toUpperCase()})}
+// Historiens tekst for kapitel k: 0 = start, 1-4 = før banerne, 5 = slutningen. holdet = fx "Gry og Buller"
+function historieTekst(k,holdet){var V=VERDENER[hist.v],B=BOSSER[hist.v],F=FORTAELLERE[hist.f],M=MOTIVER[hist.m];
+ var fyld=function(t){return stort(t.replace(/\{B\}/g,hn(B.n)).replace(/\{b\}/g,B.n.toLowerCase()).replace(/\{F\}/g,F[1]).replace(/\{f\}/g,F[1]).replace(/\{v\}/g,V.navn.toLowerCase()).replace(/\{sted\}/g,k<5?V.baner[k]:'').replace(/\{navn\}/g,holdet))};
+ if(k==0)return{titel:V.navn,tekst:fyld(TIDER[hist.t]+' i {v} skete der noget mærkeligt. '+M.start+' {B}s bande, musen, ræven, kaninen og slangen, tog alle ungerne med sig. {F} fløj hen til Hundebandens hus og råbte: Hjælp! Ungerne er væk! {navn} løb straks af sted mod {sted}. Gør, som ungerne beder om, så kommer de fri.'),scene:B.e+' 🐭🦊🐰🐍 &nbsp; '+F[0]+' 🐶'};
+ if(k<5)return{titel:'Kapitel '+(k+1),tekst:fyld(KAPITLER[k-1][hist.k[k-1]]+(k<4?' Hundebanden har reddet '+hist.r+' unger.':'')),scene:F[0]+' 🐶'+V.unger.join('')+(k==4?' &nbsp; '+B.e:'')};
+ return{titel:'Slutningen',tekst:fyld('Til sidst blev {b} glad igen. '+M.slut+' Alle unger er hjemme, og selv musen, ræven, kaninen og slangen kom med til fest. Nu er {b} Hundebandens ven.'),scene:B.e+'💛 🐶'+V.unger.join('')+' 🐭🦊🐰🐍 🎉'}}
+
+</script>
+<!-- Fælles skærmdele -->
+<script>
+/* faelles/tilstand.js */
+// === FÆLLES: TILSTAND ===
+// Skærmens variabler og lagring i browseren. Bruges af både 2D og 3D.
+var $=function(i){return document.getElementById(i)},over=$('over'),mode='menu';
+function hent(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
+function gem(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function gemB(){gem('ghb-brugere',brugere)}
+brugere=hent('ghb-brugere',[]);brugere.forEach(ret);toSpillere=hent('ghb-to',0);
+
+</script>
+<script>
+/* faelles/lyd.js */
+// === FÆLLES: LYD, MUSIK, OPLÆSNING OG LYDSTUDIE ===
+var ac,stille=hent('ghb-stille',0),musik=hent('ghb-musik',1),optag={},afspil={};
+var LYDE={skud:'Skud',puf:'Puf',ja:'Rigtigt',nej:'Forkert',av:'Av',hjem:'Hjemme'};
+function lydStart(){try{ac=ac||new(window.AudioContext||webkitAudioContext)();if(ac.state=='suspended')ac.resume()}catch(e){}}
+function tone(f,d,t,type,vol,abs){try{lydStart();var o=ac.createOscillator(),g=ac.createGain(),n=abs||ac.currentTime+(t||0);o.type=type||'triangle';o.frequency.value=f;g.gain.setValueAtTime(vol||.09,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+d)}catch(e){}}
+function spilOptag(k){if(!optag[k])return false;if(afspil[k])afspil[k].pause();var a=afspil[k]=new Audio(optag[k]);a.play().catch(function(){});return true}
+function lyd(n){if(stille||spilOptag('lyd:'+n))return;
+ if(n=='skud')tone(520,.08,0,'square');else if(n=='puf'){tone(180,.18);tone(90,.2,.06)}else if(n=='nej'){tone(220,.15);tone(180,.2,.15)}else if(n=='av')tone(130,.4,0,'sawtooth');
+ else[523,659,784].concat(n=='hjem'?[1047]:[]).forEach(function(f,i){tone(f,.2,i*.1)})}
+// Musik: 16 trin, 0 = pause. Bossen har sin egen melodi
+var SANGE={glad:{dur:.19,mel:[523,0,659,0,784,0,659,523,587,0,698,0,880,0,784,0,659,0,523,0,587,659,523,0,494,0,587,0,523,0,0,0],bas:[131,0,0,0,196,0,0,0,175,0,0,0,196,0,0,0]},
+ boss:{dur:.15,mel:[440,0,523,440,659,0,622,0,587,0,523,0,494,0,523,0,440,0,523,0,659,0,784,0,740,0,659,0,587,0,494,0],bas:[110,0,110,0,110,0,110,0,98,0,98,0,104,0,104,0]}};
+var mStep=0,mNext=0;
+function musikLoop(){if(!ac||stille||!musik||mode!='spil'){mNext=0;return}var S=boss?SANGE.boss:SANGE.glad;if(mNext<ac.currentTime)mNext=ac.currentTime+.05;
+ while(mNext<ac.currentTime+.3){var i=mStep%S.mel.length;var tf=VERDENER[verd].tone;if(S.mel[i])tone(S.mel[i]*tf,S.dur*1.5,0,'square',.016,mNext);if(S.bas[i%16])tone(S.bas[i%16]*tf,S.dur*3,0,'triangle',.05,mNext);mStep++;mNext+=S.dur}}
+setInterval(musikLoop,100);
+function sig(t,saa){if(!window.speechSynthesis){if(saa)saa();return}speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t.toLowerCase());u.lang='da-DK';u.rate=.8;var v=speechSynthesis.getVoices().filter(function(v){return /^da/i.test(v.lang)})[0];if(v)u.voice=v;if(saa)u.onend=saa;speechSynthesis.speak(u)}
+function hjaelp(){if(mode!='spil')return;if(opg.trin!='find'){sig(tekstNu());return}opg.hjalp=true;var k=opg.w[0],d=opg.tekst.split(opg.w[3]+' '+k);
+ if(!optag[k]||d.length!=2){sig(opg.tekst);return}
+ var efter=function(){if(/[A-ZÆØÅ]/.test(d[1]))sig(d[1])};sig(d[0]+opg.w[3],function(){if(mode!='spil')return;spilOptag(k);afspil[k].onended=efter})}
+// Egne optagelser ligger kun i browseren på denne computer
+var db;
+try{var rq=indexedDB.open('ghb',1);rq.onupgradeneeded=function(){rq.result.createObjectStore('lyd')};rq.onsuccess=function(){db=rq.result;var c=db.transaction('lyd').objectStore('lyd').openCursor();c.onsuccess=function(){var k=c.result;if(k){optag[k.key]=URL.createObjectURL(k.value);k.continue()}}}}catch(e){}
+var rec=null;
+function optagNu(k,knap){if(rec){if(rec.state=='recording')rec.stop();return}
+ if(!navigator.mediaDevices||!window.MediaRecorder){mikNej();return}
+ rec={state:'venter'};
+ navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){var dele=[];rec=new MediaRecorder(st);rec.ondataavailable=function(e){dele.push(e.data)};
+  rec.onstop=function(){st.getTracks().forEach(function(t){t.stop()});var b=new Blob(dele,{type:rec.mimeType});rec=null;optag[k]=URL.createObjectURL(b);if(db)db.transaction('lyd','readwrite').objectStore('lyd').put(b,k);if(mode=='studie')studie()};
+  rec.start();knap.textContent='⏹️';setTimeout(function(){if(rec&&rec.state=='recording')rec.stop()},3000)}).catch(function(){rec=null;mikNej()})}
+function mikNej(){var p=$('mik');if(p)p.textContent='Mikrofonen virker ikke her. Prøv på Mac\'en i Chrome, og sig ja til mikrofonen.'}
+function studie(){mode='studie';var r=Object.keys(LYDE).map(function(k){return['lyd:'+k,LYDE[k]]}).concat(ALLE.map(function(w){return[w[0],w[1]+' '+w[0]]}));
+ over.innerHTML='<h1>Lydstudie</h1><p>Tryk 🎤 og sig noget. Højst 3 sekunder.</p><p id="mik" style="color:#ffd54a"></p><div class="lyd">'+r.map(function(x){return'<div><span>'+x[1]+'</span><span><button data-o="'+x[0]+'" aria-label="Optag '+x[1]+'">🎤</button>'+(optag[x[0]]?' <button data-p="'+x[0]+'" aria-label="Hør">▶️</button> <button data-s="'+x[0]+'" aria-label="Slet">🗑️</button>':'')+'</span></div>'}).join('')+'</div><button data-a="tilbage">Tilbage</button>';over.style.justifyContent='flex-start'}
+
+</script>
+<script>
+/* faelles/skaerme.js */
+// === FÆLLES: SKÆRME (hvem spiller, menu, butik, historie, backup, voksen-side, pause) ===
+function nytSpil(){if(bru.spil)noter(bru.spil.point,bru.spil.nr);bru.spil=null;gemB();point=0;stime=0;seneste=[];nyRang=false;hist=nyHist();nr=0;historie(0)}
+function fortsaet(){var g=bru.spil;point=g.point;stime=g.stime;seneste=[];nyRang=false;hist=g.hist||{v:bru.trin-1,m:0,t:0,f:0,k:[0,0,0,0],r:0};nr=g.nr;historie(g.nr)}
+function startBane(n){point=point||0;bru.spil={nr:n,point:point,stime:stime,hist:JSON.parse(JSON.stringify(hist))};gemB();nyBane(n);if(window.blade)blade();mode='spil';visOver(false);lydStart();bar()}
+function visOver(v){over.hidden=!v;over.style.justifyContent='';over.scrollTop=0;$('help').hidden=v;if(v)$('tekst').textContent=''}
+function tekstNu(){return opg.trin=='find'?opg.tekst:unge&&unge.ejer?'LØB HJEM MED MIG':'TAK! HENT MIG NU'}
+function bar(){if(!opg||!hund)return;$('bane').textContent='Bane '+(nr+1)+': '+VERDENER[verd].baner[nr];$('skud').textContent='🦴 '+SKUD[nr].navn;$('point').textContent='⭐ '+point;$('tekst').textContent=vis(tekstNu());$('besked').className=bru.trin>=TAL.smaaFraTrin?'smaa':''}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
+function liste(nyId){var r=bru.rek;return r.length?'<h2 style="margin:0">Bedste spil</h2><ol>'+r.map(function(x){return'<li class="'+(x.id==nyId?'ny':'')+'">'+x.p+' point, bane '+x.b+' ('+new Date(x.id).toLocaleDateString('da-DK')+')</li>'}).join('')+'</ol>':''}
+function bjaelke(){return'<p>🏅 '+RANG[bru.trin-1]+(bru.trin<6?' → '+RANG[bru.trin]:'')+'</p><div class="bj"><i style="width:'+Math.round(Math.min(1,andel(bru.trin)/NYTTRIN)*100)+'%"></i></div>'}
+// Hvem spiller?
+function hvem(){mode='hvem';bru=null;visOver(true);over.innerHTML='<div style="font-size:60px">🐶🦴🦁</div><h1>Gry og Hundebanden</h1><h2 style="margin:0">HVEM SPILLER?</h2><div class="rk">'+brugere.map(function(b){return'<button class="hvem" data-b="'+b.id+'"><b>'+esc(b.av)+'</b>'+esc(b.navn)+'<small>'+RANG[b.trin-1]+(b.spil?', bane '+(b.spil.nr+1):'')+'</small></button>'}).join('')+'<button class="hvem" data-a="ny"><b>➕</b>NY</button></div><button data-a="backup">💾 Backup</button>'}
+var AV=['🐶','🐩','🦊','🐱','🐰','🦄','🐯','🐼'],valgtAv='🐶';
+function nyside(){mode='ny';valgtAv='🐶';over.innerHTML='<h1>HVAD HEDDER DU?</h1><input id="navn" maxlength="12" autocomplete="off" aria-label="Navn"><div class="rk av">'+AV.map(function(a){return'<button data-v="'+a+'" class="'+(a==valgtAv?'on':'')+'">'+a+'</button>'}).join('')+'</div><div class="rk"><button class="go" data-a="opret">KLAR</button><button data-a="hvem">Tilbage</button></div>';$('navn').focus()}
+function opret(){var n=$('navn').value.trim();if(!n){$('navn').focus();return}bru=nyBruger(n,valgtAv);menu()}
+function menu(){mode='menu';hund=null;visOver(true);over.innerHTML='<div style="font-size:60px">'+esc(bru.av)+'</div><h1>Hej '+esc(bru.navn)+'!</h1>'+bjaelke()+'<p>'+(bru.spil&&bru.spil.hist?'I er midt i en historie i '+VERDENER[bru.spil.hist.v].navn.toLowerCase()+' '+BOSSER[bru.spil.hist.v].e:'Næste historie foregår i '+VERDENER[bru.trin-1].navn.toLowerCase()+' '+BOSSER[bru.trin-1].e)+'</p><p>Hundebanden har reddet '+bru.reddetI+' unger'+(bru.venner.length?' og fået disse venner: '+bru.venner.join(' '):'')+'</p><p>'+(erTouch?'Træk i venstre side: løb &nbsp; Tryk i højre side: skyd':'Piletaster: løb &nbsp; Mellemrum: skyd &nbsp; H: hør beskeden &nbsp; P: pause'+(toSpillere?'<br>Spiller 2: WASD løb &nbsp; F skyd':''))+'</p><div class="rk">'+(bru.spil?'<button class="go" data-a="fort">FORTSÆT BANE '+(bru.spil.nr+1)+'</button><button data-a="spil">Nyt spil</button>':'<button class="go" data-a="spil">SPIL</button>')+'<button data-a="butik">🛍️ Butik (⭐ '+bru.penge+')</button>'+(erTouch?'':'<button data-a="to" class="'+(toSpillere?'on':'')+'">👥 2 spillere: '+(toSpillere?'til':'fra')+'</button>')+'<button data-a="studie">🎤 Lydstudie</button><button data-a="hvem">Skift spiller</button></div>'+liste()}
+function butik(){mode='butik';var P=bru.pynt;over.innerHTML='<h1>Butik</h1><p>Du har ⭐ '+bru.penge+'. Tryk for at købe eller tage på.</p><div class="butik">'+PYNT.map(function(p){var ejer=P.ejer.indexOf(p.id)>=0,paa=P.paa[p.sted]==p.id;
+  return'<button data-k="'+p.id+'" class="'+(paa?'paa':!ejer&&p.pris>bru.penge?'dyr':'')+'"><b>'+p.e+'</b>'+p.navn+'<small>'+(paa?'På (tryk for at tage af)':ejer?'Tag på':'⭐ '+p.pris)+'</small></button>'}).join('')+'</div><button data-a="tilbage">Tilbage</button>';over.style.justifyContent='flex-start'}
+function koeb(id){var p=PYNT.filter(function(x){return x.id==id})[0],P=bru.pynt;
+ if(P.ejer.indexOf(id)<0){if(p.pris>bru.penge){lyd('nej');return}bru.penge-=p.pris;P.ejer.push(id);P.paa[p.sted]=id;lyd('hjem')}
+ else if(P.paa[p.sted]==id)delete P.paa[p.sted];else P.paa[p.sted]=id;gemB();butik()}
+function rangTekst(){if(!nyRang)return'';nyRang=false;return'<p style="font-size:28px;font-weight:800;color:#ffd54a">🏅 NY RANG: '+RANG[bru.trin-1].toUpperCase()+'!</p><p>Næste spil foregår i '+VERDENER[bru.trin-1].navn.toLowerCase()+'.</p>'}
+function tjen(){bru.penge+=point-baneStart;baneStart=point}
+function banevundet(){mode='vundet';skud=[];tjen();
+ if(nr==4){if(bru.venner.indexOf(bossV.e)<0)bru.venner.push(bossV.e);slut('DU VANDT!',hn(bossV.n)+' er blevet Hundebandens ven. '+bossV.e+'💛');historie(5);return}
+ bru.spil={nr:nr+1,point:point,stime:stime};gemB();visOver(true);
+ over.innerHTML='<div style="font-size:60px">🐶'+reddet.map(function(r){return r.e}).join('')+'</div><h1>BANEN ER KLARET</h1>'+rangTekst()+bjaelke()+'<p>⭐ '+point+' point</p><p>Nyt skud: 🦴 '+SKUD[nr+1].navn+'</p><button class="go" data-a="naeste">VIDERE</button><button data-a="menu">Gem og stop</button>'}
+// Én side pr. kapitel: 0 = start, 1-4 = før banerne, 5 = slutningen
+var slutHtml='';
+function historie(k){var H=historieTekst(k,bru.navn+(toSpillere?', Buller og Bamse':' og Buller')),titel=H.titel,tekst=H.tekst,scene=H.scene,knap=k<5?'START':'SE POINT';if(k==5)slutHtml=over.innerHTML;
+ if(k<5&&k>0){bru.spil={nr:k,point:point,stime:stime,hist:JSON.parse(JSON.stringify(hist))};gemB()}verd=hist.v;nr=k<5?k:4;mode='historie';hund=null;visOver(true);over.innerHTML='<div style="font-size:56px;line-height:1.2">'+scene+'</div><h1>'+esc(titel)+'</h1><p style="font-size:22px;max-width:640px">'+esc(tekst)+'</p><div class="rk"><button class="go" data-a="'+(k<5?'hist':'point')+'">'+knap+'</button><button data-a="laes">🔊 Hør igen</button>'+(k<5?'<button data-a="menu">Gem og stop</button>':'')+'</div>';
+ over.dataset.tekst=tekst;if(!stille)sig(tekst)}
+function slut(h,t){mode='slut';var f=bru.sidst,ny=point>0&&(!bru.rek.length||point>bru.rek[0].p);bru.spil=null;var id=noter(point,nr);gemB();
+ visOver(true);over.innerHTML='<h1>'+h+'</h1><p>'+t+'</p>'+rangTekst()+bjaelke()+'<p style="font-size:30px;font-weight:800">⭐ '+point+(ny?' NY REKORD!':'')+'</p>'+(f!=null?'<p>Sidste spil: '+f+' ('+(point>=f?'+':'')+(point-f)+')</p>':'')+'<p>Til butikken: ⭐ '+bru.penge+'</p>'+liste(id)+'<div class="rk"><button class="go" data-a="menu">IGEN</button><button data-a="butik">🛍️ Butik</button></div>'}
+// Voksen-side: Shift + V eller tryk 5 gange på titlen på "Hvem spiller?"
+function voksen(){mode='voksen';over.innerHTML='<h1>Overblik</h1>'+(brugere.map(function(b){bru=b;var set=ALLE.filter(function(w){return st(w[0]).n}),navne=function(l){return l.map(function(w){return w[0]}).join(', ')||'ingen endnu'};
+ return'<div><h2 style="margin:0">'+esc(b.av)+' '+esc(b.navn)+'</h2><p>Trin <select data-t="'+b.id+'" aria-label="Trin">'+[1,2,3,4,5,6].map(function(i){return'<option'+(i==b.trin?' selected':'')+'>'+i+'</option>'}).join('')+'</select> ('+Math.round(andel(b.trin)*100)+' % af trinets ord) <button data-x="'+b.id+'">Slet</button></p><p>Kan: '+navne(set.filter(kan))+'</p><p>Driller: '+navne(set.filter(function(w){return!st(w[0]).s}))+'</p></div>'}).join('')||'<p>Ingen spillere endnu.</p>')+'<button data-a="hvem">Tilbage</button>';bru=null;over.style.justifyContent='flex-start'}
+// === BACKUP: alle spillere som én fil eller kode. Lydstudiets optagelser kommer ikke med ===
+function backupData(){return JSON.stringify({spil:'gry-og-hundebanden',version:3,dato:new Date().toISOString(),brugere:brugere})}
+function backup(){mode='backup';over.innerHTML='<h1>Backup</h1><p>Gem alle spilleres fremgang, eller flyt den mellem Mac og iPad.</p><div class="rk"><button class="go" data-a="gemfil">💾 Gem backup-fil</button><button data-a="hentfil">📂 Hent backup-fil</button><input type="file" id="fil" accept=".json,application/json,text/plain" hidden></div>'+
+ '<p>Eller kopiér koden herunder og sæt den ind på den anden enhed:</p><textarea id="kode" aria-label="Backup-kode">'+esc(backupData())+'</textarea><div class="rk"><button data-a="kopier">📋 Kopiér kode</button><button data-a="indlaes">⬇️ Indlæs kode</button></div><p id="bmsg"></p><button data-a="hvem">Tilbage</button>';over.style.justifyContent='flex-start';
+ $('fil').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){indlaes(r.result)};r.readAsText(f)}}
+function besked(t){var m=$('bmsg');if(m)m.textContent=t}
+// På claude.ai gemmes filen gennem siden; lokalt i Chrome med et almindeligt link
+var hentere=null;try{if(window.claude&&claude.use)claude.use('downloads').then(function(d){hentere=d},function(){})}catch(e){}
+function filnavn(){var d=new Date();return'hundebanden-backup-'+d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()+'.json'}
+function gemFil(){if(hentere){hentere.save({filename:filnavn(),data:backupData()}).then(function(){besked('Backup-filen er gemt.')},function(){besked('Filen blev ikke gemt. Brug koden i stedet.')});return}
+ try{var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backupData()],{type:'application/json'}));a.download=filnavn();document.body.append(a);a.click();a.remove();besked('Filen er gemt i Overførsler. Virker det ikke, så brug koden.')}catch(e){besked('Kunne ikke gemme en fil her. Brug koden i stedet.')}}
+function kopier(){var k=$('kode'),t=k.value;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){besked('Koden er kopieret.')},function(){k.focus();k.select();try{document.execCommand('copy');besked('Koden er kopieret.')}catch(e){besked('Markér koden og kopiér den selv.')}})}
+// Indlæsning fletter: nye spillere tilføjes, og en spiller, der findes, får den version, der har øvet flest ord
+function indlaes(t){var d;try{d=JSON.parse(t);if(!d||!Array.isArray(d.brugere))throw 0}catch(e){besked('Det er ikke en backup fra spillet.');return}
+ var nye=0,opd=0,n=function(b){var s=0;for(var k in b.ord)s+=b.ord[k].n;return s};
+ d.brugere.forEach(function(b){if(!b||!b.id||!b.navn||!b.ord)return;ret(b);var i=brugere.map(function(x){return x.id}).indexOf(b.id);
+  if(i<0){brugere.push(b);nye++}else if(n(b)>n(brugere[i])||n(b)==n(brugere[i])&&b.penge>brugere[i].penge){brugere[i]=b;opd++}});
+ gemB();besked('Færdig: '+nye+' nye og '+opd+' opdaterede spillere.');$('kode').value=backupData()}
+over.onchange=function(e){var i=e.target.dataset.t;if(i){brugere.forEach(function(b){if(b.id==i)b.trin=+e.target.value});gemB();voksen()}};
+var titelTryk=0;
+over.onclick=function(e){if(mode=='hvem'&&e.target.tagName=='H1'&&++titelTryk>=5){titelTryk=0;voksen();return}
+ var b=e.target.closest('button');if(!b)return;var d=b.dataset;
+ if(d.a=='spil')nytSpil();else if(d.a=='naeste'){nr++;historie(nr)}else if(d.a=='hist'){if(window.speechSynthesis)speechSynthesis.cancel();startBane(nr)}else if(d.a=='laes'){sig(over.dataset.tekst);return}else if(d.a=='point'){if(window.speechSynthesis)speechSynthesis.cancel();mode='slut';over.innerHTML=slutHtml}else if(d.a=='menu')menu();else if(d.a=='fort')fortsaet();else if(d.a=='hvem')hvem();else if(d.a=='ny'){nyside();return}else if(d.a=='opret'){opret();if(mode=='ny')return}else if(d.a=='tilbage')menu();
+ else if(d.a=='butik')butik();else if(d.k)koeb(d.k);else if(d.a=='to'){toSpillere=toSpillere?0:1;gem('ghb-to',toSpillere);menu()}
+ else if(d.a=='backup')backup();else if(d.a=='gemfil')gemFil();else if(d.a=='hentfil')$('fil').click();else if(d.a=='kopier'){kopier();return}else if(d.a=='indlaes'){indlaes($('kode').value);return}
+ else if(d.b){bru=brugere.filter(function(b){return b.id==d.b})[0];titelTryk=0;menu()}else if(d.v){valgtAv=d.v;over.querySelectorAll('[data-v]').forEach(function(k){k.className=k.dataset.v==valgtAv?'on':''});return}
+ else if(d.x){if(b.dataset.sikker){brugere=brugere.filter(function(b){return b.id!=d.x});gemB();voksen()}else{b.dataset.sikker=1;b.textContent='Tryk igen for at slette alt'}return}
+ else if(d.a=='studie')studie();else if(d.a=='igen')pause();
+ else if(d.o)optagNu(d.o,b);else if(d.p)spilOptag(d.p);else if(d.s){delete optag[d.s];if(db)db.transaction('lyd','readwrite').objectStore('lyd').delete(d.s);studie()}
+ if(document.activeElement)document.activeElement.blur()};
+function pause(){if(mode=='spil'){mode='pause';visOver(true);over.innerHTML='<h1>PAUSE</h1><button class="go" data-a="igen">SPIL VIDERE</button>'}else if(mode=='pause'){mode='spil';visOver(false);lydStart();bar()}}
+$('help').onclick=function(){hjaelp();this.blur()};
+$('pause').onclick=function(){pause();this.blur()};
+$('stop').onclick=function(){this.blur();if(mode=='spil'||mode=='pause')menu()};
+function knapper(){$('mute').textContent=stille?'Lyd fra':'Lyd til';$('musik').className=musik?'on':'';$('musik').setAttribute('aria-pressed',!!musik)}
+$('mute').onclick=function(){stille=stille?0:1;gem('ghb-stille',stille);knapper();this.blur()};
+$('musik').onclick=function(){musik=musik?0:1;gem('ghb-musik',musik);knapper();lydStart();this.blur()};
+knapper();
+
+</script>
+<script>
+/* faelles/styring.js */
+// === STYRING: tastatur, to spillere og touch går alle gennem INPUT ===
+var INPUT={x:0,y:0,skyd:false},INPUT2={x:0,y:0,skyd:false},ned={},TOUCH={x:0,y:0,skyd:false,stik:null};
+var PIL={ArrowLeft:1,ArrowRight:1,ArrowUp:1,ArrowDown:1,' ':1};
+function laesTaster(){INPUT.x=(ned.ArrowRight?1:0)-(ned.ArrowLeft?1:0)||TOUCH.x;INPUT.y=(ned.ArrowDown?1:0)-(ned.ArrowUp?1:0)||TOUCH.y;INPUT.skyd=!!ned[' ']||TOUCH.skyd;
+ INPUT2.x=(ned.d?1:0)-(ned.a?1:0);INPUT2.y=(ned.s?1:0)-(ned.w?1:0);INPUT2.skyd=!!ned.f}
+function tast(e){return e.key.length==1?e.key.toLowerCase():e.key}
+addEventListener('keydown',function(e){if(mode=='spil'&&PIL[e.key])e.preventDefault();var tg=e.target.tagName;if((tg=='INPUT'||tg=='TEXTAREA')&&e.key!='Enter')return;var k=tast(e);ned[k]=true;laesTaster();if(e.repeat)return;
+ if(k=='h')hjaelp();if(k=='p')pause();if(k=='v'&&e.shiftKey&&mode=='hvem')voksen();
+ if(e.key=='Enter'&&tg!='TEXTAREA'&&!over.hidden&&!e.target.closest('button')){var b=over.querySelector('.go');if(b)b.click()}});
+addEventListener('keyup',function(e){delete ned[tast(e)];laesTaster()});
+addEventListener('blur',function(){ned={};slipTouch();laesTaster();if(mode=='spil')pause()});
+// Touch: træk i venstre halvdel = joystick der flytter sig med fingeren, tryk i højre halvdel = skyd
+var erTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0,skydere={};
+if(erTouch)document.body.classList.add('touch');
+var tz=$('touch');
+function felt(e){var r=tz.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*960,y:(e.clientY-r.top)/r.height*600,r:r}}
+tz.addEventListener('pointerdown',function(e){e.preventDefault();lydStart();var p=felt(e);try{tz.setPointerCapture(e.pointerId)}catch(x){}
+ if(p.x<480&&!TOUCH.stik)TOUCH.stik={id:e.pointerId,ox:p.x,oy:p.y,x:p.x,y:p.y};else{skydere[e.pointerId]=1;TOUCH.skyd=true}laesTaster()});
+tz.addEventListener('pointermove',function(e){var s=TOUCH.stik;if(!s||s.id!=e.pointerId)return;var p=felt(e),dx=p.x-s.ox,dy=p.y-s.oy,l=Math.hypot(dx,dy),R=70;
+ if(l>R){s.ox=p.x-dx/l*R;s.oy=p.y-dy/l*R;dx=dx/l*R;dy=dy/l*R}s.x=p.x;s.y=p.y;TOUCH.x=dx/R;TOUCH.y=dy/R;laesTaster()});
+function slip(e){if(TOUCH.stik&&TOUCH.stik.id==e.pointerId){TOUCH.stik=null;TOUCH.x=TOUCH.y=0}delete skydere[e.pointerId];TOUCH.skyd=Object.keys(skydere).length>0;laesTaster()}
+function slipTouch(){TOUCH.stik=null;TOUCH.x=TOUCH.y=0;skydere={};TOUCH.skyd=false}
+tz.addEventListener('pointerup',slip);tz.addEventListener('pointercancel',slip);
+document.addEventListener('gesturestart',function(e){e.preventDefault()});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&mode=='spil')pause()});
+
+</script>
+<!-- 2D: tegning -->
+<script>
+/* 2d/tegning.js */
+// === 2D: TEGNING PÅ LÆRREDET ===
+// Tegner banen ud fra den fælles logik. Ændrer aldrig spillets tilstand.
+var g=$('c').getContext('2d'),bladL=[];
+function blade(){bladL=[];for(var i=0;i<90;i++)bladL.push([Math.random()*960,Math.random()*600,8+Math.random()*26,Math.random()*3])}
+function em(e,x,y,s){g.font=s+'px "Apple Color Emoji",sans-serif';g.fillText(e,x,y)}
+function skygge(x,y,r){g.fillStyle='#0003';g.beginPath();g.ellipse(x,y,r,r*.35,0,0,7);g.fill();g.fillStyle='#fff'}
+function pyntE(sted){var id=bru&&bru.pynt.paa[sted];return id?PYNT.filter(function(p){return p.id==id})[0].e:null}
+function tegnHund(h,minPynt){skygge(h.x,h.y+24,22);g.globalAlpha=h.fri&&Math.sin(tid*18)>0?.55:1;
+ g.save();g.translate(h.x,h.y);if(h.svim)g.rotate(Math.sin(tid*14)*.4);
+ if(h.e=='🐕'&&h.dx>0){g.save();g.scale(-1,1);em(h.e,0,0,50);g.restore()}else em(h.e,0,0,50);
+ if(minPynt){var p=pyntE('hals');if(p)em(p,0,24,24);p=pyntE('oejne');if(p)em(p,0,-4,26);p=pyntE('hoved');if(p)em(p,0,-30,30)}
+ g.restore();g.globalAlpha=1;
+ g.beginPath();g.fillStyle='#ffd54a';g.arc(h.x+h.dx*42,h.y+h.dy*42,5,0,7);g.fill();g.fillStyle='#fff'}
+function tegn(){var V=VERDENER[verd];g.textAlign='center';g.textBaseline='middle';g.fillStyle=V.bg[nr||0];g.fillRect(0,0,960,600);
+ bladL.forEach(function(b){g.fillStyle=b[3]>1.5?V.blad:'#00000018';g.beginPath();g.ellipse(b[0],b[1],b[2],b[2]*.4,b[3],0,7);g.fill()});
+ if(!hund)return;
+ g.fillStyle='#e8c98a55';g.beginPath();g.arc(HJEM.x,HJEM.y,85,0,7);g.fill();
+ // Hundehuset
+ g.fillStyle='#a8562b';g.fillRect(HJEM.x-38,HJEM.y-20,76,54);g.fillStyle='#d9432f';g.beginPath();g.moveTo(HJEM.x-50,HJEM.y-18);g.lineTo(HJEM.x,HJEM.y-60);g.lineTo(HJEM.x+50,HJEM.y-18);g.fill();g.fillStyle='#3a1a0c';g.beginPath();g.arc(HJEM.x,HJEM.y+14,20,Math.PI,0);g.lineTo(HJEM.x+20,HJEM.y+34);g.lineTo(HJEM.x-20,HJEM.y+34);g.fill();
+ g.fillStyle='#fff';reddet.filter(function(r){return!r.hj}).forEach(function(r,i){em(r.e,30+i*38,HJEM.y+62,32)});
+ buske.forEach(function(b){em(b.pose?'💰':VERDENER[verd].busk,b.x+(b.ryst?Math.sin(tid*45)*6:0),b.y,b.pose?40:56)});
+ ting.forEach(function(t){skygge(t.x,t.y+28,26);em(t.w[1],t.x+(t.ryst?Math.sin(tid*45)*8:0),t.y,opg.type=='s'?66:50)});
+ dyr.forEach(function(d){if(d.m<=0)return;g.globalAlpha=d.ind?.5:1;skygge(d.x,d.y+20,20);g.fillStyle='#fff';em(d.d[1],d.x+(d.ryst?Math.sin(tid*45)*8:0),d.y,42);g.globalAlpha=1});
+ if(boss){skygge(boss.x,boss.y+46,46);g.fillStyle='#fff';em(bossV.e,boss.x,boss.y+Math.sin(tid*3)*4,100);for(var i=0;i<TAL.bossOpgaver;i++)em(i<boss.trin?'💛':'🖤',boss.x-45+i*30,boss.y-72,24)}
+ if(unge){g.fillStyle='#fff';em(unge.e,unge.x,unge.y+(unge.ejer?Math.sin(tid*12)*4:0),38);if(unge.fanget){g.strokeStyle='#5b3a1c';g.lineWidth=5;for(i=-2;i<3;i++){g.beginPath();g.moveTo(unge.x+i*14,unge.y-32);g.lineTo(unge.x+i*14,unge.y+32);g.stroke()}g.strokeRect(unge.x-32,unge.y-32,64,64)}
+  else if(!unge.ejer)em('💬',unge.x+26,unge.y-30+Math.sin(tid*5)*4,26)}
+ hjaelpere().forEach(function(r){skygge(r.x,r.y+16,14);em(r.e,r.x,r.y+Math.sin(tid*10+r.x)*3,32)});
+ if(hund2)tegnHund(hund2,false);tegnHund(hund,true);
+ if(nr==4&&opgNr==0&&tid<4){g.globalAlpha=Math.min(1,(4-tid));em(BOSSER[verd].e,880,90,64);g.globalAlpha=1}
+ skud.forEach(function(s){g.save();g.translate(s.x,s.y);g.rotate(tid*14);em(s.hj?'⭐':'🦴',0,0,s.r*1.8);g.restore()});
+ prik.forEach(function(p){g.globalAlpha=Math.min(1,p.t*2);if(p.e[0]=='+'){g.font='800 26px "Avenir Next",sans-serif';g.lineWidth=4;g.strokeStyle='#0008';g.strokeText(p.e,p.x,p.y);g.fillStyle='#ffd54a';g.fillText(p.e,p.x,p.y);g.fillStyle='#fff'}else em(p.e,p.x,p.y,26);g.globalAlpha=1});
+ if(erTouch&&mode=='spil')tegnTouch()}
+// Joystick og skydeknap tegnes svagt, så man kan se, hvor man skal trykke
+function tegnTouch(){var s=TOUCH.stik,ox=s?s.ox:120,oy=s?s.oy:480;g.globalAlpha=s?.45:.2;g.fillStyle='#fff';g.beginPath();g.arc(ox,oy,70,0,7);g.fill();
+ g.globalAlpha=s?.8:.35;g.beginPath();g.arc(ox+TOUCH.x*70,oy+TOUCH.y*70,30,0,7);g.fill();
+ g.globalAlpha=TOUCH.skyd?.55:.25;g.beginPath();g.arc(860,480,58,0,7);g.fill();g.globalAlpha=1;em('🦴',860,480,48)}
+function drawWorld(){tegn()}
+
+</script>
+<script>
+/* faelles/loop.js */
+// === FÆLLES: SPILLETS HJERTESLAG ===
+// Kører hver frame: logikken (trin), så det logikken fortalte (EV), så tegning. Skal indlæses sidst.
+function behandl(){var ev=EV,b=false;EV=[];ev.forEach(function(e){if(e=='bar')b=true;else if(e=='gem')gemB();else if(e=='bane')banevundet();else lyd(e)});if(b)bar()}
+var foer=0;function loop(t){var dt=Math.min(.05,(t-foer)/1000||0);foer=t;if(mode=='spil')trin(dt,INPUT,INPUT2);behandl();drawWorld();requestAnimationFrame(loop)}
+if(window.blade)blade();hvem();requestAnimationFrame(loop);
+
+</script>
+</body></html>
