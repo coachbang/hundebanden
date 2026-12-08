@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Gry og Hundebanden 3D</title>
 <style>
@@ -38,10 +38,28 @@ input,select,textarea{font:inherit;font-size:22px;padding:8px 12px;border-radius
 textarea{font-size:13px;width:100%;height:90px;font-family:ui-monospace,monospace}
 .bj{width:min(320px,80%);height:16px;border-radius:8px;background:#153a28;overflow:hidden}.bj i{display:block;height:100%;background:#ffd54a}
 #home{color:#fff;text-decoration:none;font-weight:700;background:#24573c;border-radius:12px;padding:8px 12px}
+#ramme{position:relative}#over{z-index:5}#touch{z-index:2}#kam{z-index:3}
+/* iPad/touch: hele skærmen. Info og besked i en smal stribe øverst, banen så stor som muligt, knapperne i skærmens hjørner */
+#stik,#skydknap{display:none}
+body.touch.spiller #stik,body.touch.spiller #skydknap{display:flex}
+#stik{position:absolute;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));width:150px;height:150px;margin:0;border-radius:50%;background:#ffffff2e;border:3px solid #ffffff59;align-items:center;justify-content:center;pointer-events:none}
+#stik.aktiv{background:#ffffff4d}
+#knop{display:block;width:64px;height:64px;border-radius:50%;background:#ffffffd0;box-shadow:0 3px 8px #0006}
+#skydknap{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:130px;height:130px;border-radius:50%;background:#ffffff2e;border:3px solid #ffffff59;align-items:center;justify-content:center;font-size:62px;pointer-events:none}
+#skydknap.aktiv{background:#ffd54a8c}
+body.touch{overflow:hidden;height:100vh;height:100dvh}
+body.touch #game{position:fixed;inset:0;width:auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body.touch #bar{order:0;min-height:0;padding:4px 10px;gap:6px;font-size:15px}
+body.touch #bar button,body.touch #home{padding:4px 10px;min-height:38px;font-size:15px}
+body.touch #besked{order:1;min-height:0;padding:0 10px 6px;font-size:30px;gap:12px}
+body.touch #besked.smaa{font-size:32px}
+body.touch #besked button{padding:2px 12px;min-height:42px}
+body.touch #felt{order:2;flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center}
+body.touch #ramme{width:var(--rw,100%);flex:none}
 [hidden]{display:none!important}
 </style></head><body><div id="game">
 <div id="bar"><a id="home" href="index.html">⬅ Forside</a><span id="bane"></span><span id="skud"></span><span id="point"></span><span class="rk"><button id="musik" aria-label="Musik">🎵</button><button id="mute">Lyd til</button><button id="pause" aria-label="Pause">⏸</button><button id="stop">Stop spil</button></span></div>
-<div id="felt"><canvas id="c3d"></canvas><canvas id="c" width="960" height="600"></canvas><div id="touch"></div><span id="kam"><button id="kv" aria-label="Drej udsigten til venstre">⟲</button><button id="kh" aria-label="Drej udsigten til højre">⟳</button></span></div>
+<div id="felt"><div id="ramme"><canvas id="c3d"></canvas><canvas id="c" width="960" height="600"></canvas><span id="kam"><button id="kv" aria-label="Drej udsigten til venstre">⟲</button><button id="kh" aria-label="Drej udsigten til højre">⟳</button></span></div><div id="touch"></div></div>
 <div id="besked"><span id="tekst"></span><button id="help" hidden>🔊 H</button></div>
 <div id="over"></div></div>
 <!-- 3D-motoren (Three.js r149, ligger lokalt) -->
@@ -388,18 +406,24 @@ addEventListener('keydown',function(e){if(mode=='spil'&&PIL[e.key])e.preventDefa
  if(e.key=='Enter'&&tg!='TEXTAREA'&&!over.hidden&&!e.target.closest('button')){var b=over.querySelector('.go');if(b)b.click()}});
 addEventListener('keyup',function(e){delete ned[tast(e)];laesTaster()});
 addEventListener('blur',function(){ned={};slipTouch();laesTaster();if(mode=='spil')pause()});
-// Touch: træk i venstre halvdel = joystick der flytter sig med fingeren, tryk i højre halvdel = skyd
-var erTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0,skydere={};
+// Touch (iPad): træk i venstre halvdel = joystick, der flytter sig med fingeren; tryk i højre halvdel = skyd.
+// Joystick og skydeknap er elementer i skærmens nederste hjørner (ikke tegnet på banen). Alt regnes i skærm-pixels.
+var erTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0,skydere={},R_STIK=60;
 if(erTouch)document.body.classList.add('touch');
-var tz=$('touch');
-function felt(e){var r=tz.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*960,y:(e.clientY-r.top)/r.height*600,r:r}}
-tz.addEventListener('pointerdown',function(e){e.preventDefault();lydStart();var p=felt(e);try{tz.setPointerCapture(e.pointerId)}catch(x){}
- if(p.x<480&&!TOUCH.stik)TOUCH.stik={id:e.pointerId,ox:p.x,oy:p.y,x:p.x,y:p.y};else{skydere[e.pointerId]=1;TOUCH.skyd=true}laesTaster()});
-tz.addEventListener('pointermove',function(e){var s=TOUCH.stik;if(!s||s.id!=e.pointerId)return;var p=felt(e),dx=p.x-s.ox,dy=p.y-s.oy,l=Math.hypot(dx,dy),R=70;
- if(l>R){s.ox=p.x-dx/l*R;s.oy=p.y-dy/l*R;dx=dx/l*R;dy=dy/l*R}s.x=p.x;s.y=p.y;TOUCH.x=dx/R;TOUCH.y=dy/R;laesTaster()});
-function slip(e){if(TOUCH.stik&&TOUCH.stik.id==e.pointerId){TOUCH.stik=null;TOUCH.x=TOUCH.y=0}delete skydere[e.pointerId];TOUCH.skyd=Object.keys(skydere).length>0;laesTaster()}
-function slipTouch(){TOUCH.stik=null;TOUCH.x=TOUCH.y=0;skydere={};TOUCH.skyd=false}
+var tz=$('touch');tz.innerHTML='<div id="stik"><i id="knop"></i></div><div id="skydknap">🦴</div>';
+function lokal(e){var r=tz.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,w:r.width}}
+function visStik(){var s=TOUCH.stik,b=$('stik'),k=$('knop'),sk=$('skydknap');if(!b)return;
+ if(s){b.style.left=(s.ox-75)+'px';b.style.top=(s.oy-75)+'px';b.style.bottom='auto';b.classList.add('aktiv')}else{b.style.left=b.style.top=b.style.bottom='';b.classList.remove('aktiv')}
+ k.style.transform='translate('+(TOUCH.x*R_STIK)+'px,'+(TOUCH.y*R_STIK)+'px)';sk.classList.toggle('aktiv',!!TOUCH.skyd)}
+tz.addEventListener('pointerdown',function(e){e.preventDefault();lydStart();var p=lokal(e);try{tz.setPointerCapture(e.pointerId)}catch(x){}
+ if(p.x<p.w/2&&!TOUCH.stik)TOUCH.stik={id:e.pointerId,ox:p.x,oy:p.y};else{skydere[e.pointerId]=1;TOUCH.skyd=true}laesTaster();visStik()});
+tz.addEventListener('pointermove',function(e){var s=TOUCH.stik;if(!s||s.id!=e.pointerId)return;var p=lokal(e),dx=p.x-s.ox,dy=p.y-s.oy,l=Math.hypot(dx,dy),R=R_STIK;
+ if(l>R){s.ox=p.x-dx/l*R;s.oy=p.y-dy/l*R;dx=dx/l*R;dy=dy/l*R}TOUCH.x=dx/R;TOUCH.y=dy/R;laesTaster();visStik()});
+function slip(e){if(TOUCH.stik&&TOUCH.stik.id==e.pointerId){TOUCH.stik=null;TOUCH.x=TOUCH.y=0}delete skydere[e.pointerId];TOUCH.skyd=Object.keys(skydere).length>0;laesTaster();visStik()}
+function slipTouch(){TOUCH.stik=null;TOUCH.x=TOUCH.y=0;skydere={};TOUCH.skyd=false;visStik()}
 tz.addEventListener('pointerup',slip);tz.addEventListener('pointercancel',slip);
+// Banen så stor som muligt i den plads, der er tilbage (16:10), på touch-skærme
+function tilpasRamme(){if(!erTouch)return;var f=$('felt'),w=f.clientWidth,h=f.clientHeight;if(w&&h)$('ramme').style.width=Math.floor(Math.min(w,h*1.6))+'px'}
 document.addEventListener('gesturestart',function(e){e.preventDefault()});
 document.addEventListener('visibilitychange',function(){if(document.hidden&&mode=='spil')pause()});
 
@@ -572,8 +596,7 @@ function overlag3(){g.clearRect(0,0,960,600);g.textAlign='center';g.textBaseline
  (prik||[]).forEach(function(p){var q=proj3(p.x,p.y,50);g.globalAlpha=Math.min(1,p.t*2);
   if(p.e[0]=='+'){g.font='800 26px "Avenir Next",sans-serif';g.lineWidth=4;g.strokeStyle='#0008';g.strokeText(p.e,q[0],q[1]);g.fillStyle='#ffd54a';g.fillText(p.e,q[0],q[1])}else{g.fillStyle='#fff';em(p.e,q[0],q[1],26)}g.globalAlpha=1});
  if(hund&&nr==4&&opgNr==0&&tid<4&&!boss){var q=proj3(880,90,40);g.globalAlpha=Math.min(1,4-tid);em(BOSSER[verd].e,q[0],q[1],64);g.globalAlpha=1}
- if(erTouch&&mode=='spil'){var s=TOUCH.stik,ox=s?s.ox:120,oy=s?s.oy:480;g.globalAlpha=s?.45:.2;g.fillStyle='#fff';g.beginPath();g.arc(ox,oy,70,0,7);g.fill();
-  g.globalAlpha=s?.8:.35;g.beginPath();g.arc(ox+TOUCH.x*70,oy+TOUCH.y*70,30,0,7);g.fill();g.globalAlpha=TOUCH.skyd?.55:.25;g.beginPath();g.arc(860,480,58,0,7);g.fill();g.globalAlpha=1;em('🦴',860,480,48)}}
+}
 
 // Det fælles hjerteslag (faelles/loop.js) kalder drawWorld hver frame
 function drawWorld(){bygBane3();opdater3();R3.tegn();overlag3()}
@@ -585,7 +608,7 @@ function drawWorld(){bygBane3();opdater3();R3.tegn();overlag3()}
 // === FÆLLES: SPILLETS HJERTESLAG ===
 // Kører hver frame: logikken (trin), så det logikken fortalte (EV), så tegning. Skal indlæses sidst.
 function behandl(){var ev=EV,b=false;EV=[];ev.forEach(function(e){if(e=='bar')b=true;else if(e=='gem')gemB();else if(e=='bane')banevundet();else lyd(e)});if(b)bar()}
-var foer=0;function loop(t){var dt=Math.min(.05,(t-foer)/1000||0);foer=t;if(mode=='spil')trin(dt,INPUT,INPUT2);behandl();drawWorld();requestAnimationFrame(loop)}
+var foer=0;function loop(t){var dt=Math.min(.05,(t-foer)/1000||0);foer=t;document.body.classList.toggle('spiller',mode=='spil');tilpasRamme();if(mode=='spil')trin(dt,INPUT,INPUT2);behandl();drawWorld();requestAnimationFrame(loop)}
 if(window.blade)blade();hvem();requestAnimationFrame(loop);
 
 </script>
