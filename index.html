@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Hundebanden"><meta name="theme-color" content="#0d2b1d">
+<title>Gry og Hundebanden</title>
+<style>
+:root{--bg:#0d2b1d;--fg:#fff;--gul:#ffd54a;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 20%,#1f6b45,var(--bg) 70%);color:var(--fg);font:18px/1.4 "Avenir Next","Segoe UI","Segoe UI Emoji",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 16px max(16px,env(safe-area-inset-left))}
+main{max-width:720px;width:100%;text-align:center}
+.top{font-size:64px;line-height:1.1}
+h1{font-size:clamp(36px,8vw,64px);margin:0 0 6px;color:var(--gul);text-shadow:0 4px 0 #0a2014,0 8px 20px #0008}
+p{margin:0 0 22px;opacity:.9}
+.valg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+a.knap{display:block;text-decoration:none;color:var(--fg);border-radius:20px;padding:22px 18px;background:linear-gradient(#2f7d4b,#24573c);box-shadow:0 5px 0 #0a2014,0 10px 24px #0006;border:3px solid transparent}
+a.knap:hover,a.knap:focus-visible{border-color:var(--gul);outline:none}
+a.knap:active{transform:translateY(3px);box-shadow:0 2px 0 #0a2014}
+.ikon{font-size:64px;line-height:1.1}
+.navn{display:block;font-size:28px;font-weight:900;margin:6px 0 2px}
+.tekst{font-size:15px;opacity:.85}
+a.knap.d3{background:linear-gradient(#f0642a,#c2410c);box-shadow:0 5px 0 #7a2508,0 10px 24px #0006}
+footer{margin-top:22px;font-size:13px;opacity:.7}
+</style></head><body><main>
+<div class="top">🐶🦴🦁</div>
+<h1>Gry og Hundebanden</h1>
+<p>Dyrenes unger er væk. Hjælp Buller og Hundebanden med at redde dem! Vælg, hvordan du vil spille:</p>
+<div class="valg">
+ <a class="knap" href="2d.html"><div class="ikon">🗺️</div><span class="navn">Spil i 2D</span><span class="tekst">Verdenen set oppefra, med emoji-figurer.</span></a>
+ <a class="knap d3" href="3d.html"><div class="ikon">🧊</div><span class="navn">Spil i 3D</span><span class="tekst">Samme spil i 3D set skråt oppefra, med figurer bygget af klodser.</span></a>
+</div>
+<footer>Begge udgaver er det samme spil. Spillere, stjerner og pynt gemmes på denne enhed og deles mellem 2D og 3D.</footer>
+</main></body></html>
