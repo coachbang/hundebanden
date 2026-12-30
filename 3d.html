@@ -33,7 +33,11 @@ button.on{border-color:#ffd54a}
 .av button{font-size:34px}
 .butik{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;width:100%}
 .butik button{display:flex;flex-direction:column;align-items:center;padding:10px}.butik b{font-size:48px;line-height:1.2}
-.butik button.paa{border-color:#ffd54a;background:#31744f}.butik button.dyr{opacity:.5}
+.butik button.paa{border-color:#ffd54a;background:#31744f}.butik button.dyr{opacity:.55}.butik button.kan{border-color:#7fd88a}.butik button.ejer{background:#1d4a33}.butik button.set{outline:3px dashed #fff}
+.butik small{font-size:14px}
+.butiktop{display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap}.butiktop p{margin:0;max-width:300px}
+#forsmag{width:min(440px,90vw);height:auto;background:#153a28;border-radius:14px}
+.faner button{padding:6px 12px}.faner small{opacity:.75;font-size:13px}
 input,select,textarea{font:inherit;font-size:22px;padding:8px 12px;border-radius:10px;border:0}
 textarea{font-size:13px;width:100%;height:90px;font-family:ui-monospace,monospace}
 .bj{width:min(320px,80%);height:16px;border-radius:8px;background:#153a28;overflow:hidden}.bj i{display:block;height:100%;background:#ffd54a}
@@ -112,11 +116,44 @@ var KAPITLER=[['Sporet fører videre til {sted}.','{F} flyver i forvejen og find
  ['Hundebanden vokser. Nu går turen til {sted}.','Det bliver mørkere ved {sted}. Buller logrer modigt.','En lille unge peger: Den vej, til {sted}!'],
  ['Nu skal Hundebanden møde {b} ved {sted}!','Jorden ryster. {B} venter ved {sted}.','Det store brøl kommer fra {sted}. Er I klar?']];
 var SKUD=[{navn:'Kødben',vent:.5,antal:1,r:16},{navn:'Hurtige ben',vent:.28,antal:1,r:16},{navn:'To ben',vent:.4,antal:2,r:16},{navn:'Tre ben',vent:.4,antal:3,r:16},{navn:'Kæmpeben',vent:.35,antal:1,r:34}];
-// Butikken: sted = hvor på hunden. Man betaler med stjerner fra sine spil
-var PYNT=[{id:'kasket',e:'🧢',navn:'Kasket',sted:'hoved',pris:1200},{id:'sloejfe',e:'🎀',navn:'Sløjfe',sted:'hoved',pris:1600},{id:'briller',e:'🕶️',navn:'Solbriller',sted:'oejne',pris:2400},
- {id:'toerklaede',e:'🧣',navn:'Halstørklæde',sted:'hals',pris:3200},{id:'blomst',e:'🌸',navn:'Blomst',sted:'hoved',pris:3600},{id:'hjelm',e:'⛑️',navn:'Hjelm',sted:'hoved',pris:4800},
- {id:'brille2',e:'🥽',navn:'Dykkerbriller',sted:'oejne',pris:5600},{id:'medalje',e:'🏅',navn:'Medalje',sted:'hals',pris:6400},{id:'hue',e:'🎓',navn:'Studenterhue',sted:'hoved',pris:8000},
- {id:'slips',e:'👔',navn:'Fin skjorte',sted:'hals',pris:9600},{id:'krone',e:'👑',navn:'Krone',sted:'hoved',pris:14000}];
+// Butikken: sted = hvor på hunden (eller hvad det ændrer). Man betaler med stjerner fra sine spil. Man kan have én ting på pr. sted.
+// id må aldrig ændres (de gemmes hos spillerne). Mange ting er billige, så man kan købe noget efter hver bane
+var KATEGORIER=[['hoved','🎩','Hoved'],['oejne','👓','Øjne'],['hals','🧣','Hals'],['farve','🎨','Farver'],['skud','🦴','Skud'],['spor','👣','Spor']];
+// Farver: krop/lys = Bullers farver i 3D. 2D farver emojien. m = 'regn' (skifter farve), 'guld' (skinner), 'spoegelse' (gennemsigtig), 'lys' (lysere)
+// Skud: r = større, fart = hurtigere, spor = det skuddet efterlader, drej:false = drejer ikke rundt, men peger frem
+// Spor: det Buller efterlader, når han løber
+var PYNT=[
+ {id:'kloever',e:'🍀',navn:'Firkløver',sted:'hoved',pris:60},{id:'maelk',e:'🌼',navn:'Mælkebøtte',sted:'hoved',pris:100},{id:'jordbaer',e:'🍓',navn:'Jordbær',sted:'hoved',pris:160},
+ {id:'sommerfugl',e:'🦋',navn:'Sommerfugl',sted:'hoved',pris:250},{id:'stjerne',e:'⭐',navn:'Stjerne',sted:'hoved',pris:350},{id:'muffin',e:'🧁',navn:'Muffin',sted:'hoved',pris:450},
+ {id:'svamp',e:'🍄',navn:'Svamp',sted:'hoved',pris:600},{id:'festhat',e:'🎉',navn:'Fest',sted:'hoved',pris:800},{id:'kasket',e:'🧢',navn:'Kasket',sted:'hoved',pris:1200},
+ {id:'sloejfe',e:'🎀',navn:'Sløjfe',sted:'hoved',pris:1600},{id:'kylling',e:'🐣',navn:'Kylling',sted:'hoved',pris:2000},{id:'sommerhat',e:'👒',navn:'Sommerhat',sted:'hoved',pris:2800},
+ {id:'blomst',e:'🌸',navn:'Blomst',sted:'hoved',pris:3600},{id:'tophat',e:'🎩',navn:'Høj hat',sted:'hoved',pris:4200},{id:'hjelm',e:'⛑️',navn:'Hjelm',sted:'hoved',pris:4800},
+ {id:'regnbuehat',e:'🌈',navn:'Regnbue',sted:'hoved',pris:6500},{id:'hue',e:'🎓',navn:'Studenterhue',sted:'hoved',pris:8000},{id:'krone',e:'👑',navn:'Krone',sted:'hoved',pris:14000},
+ {id:'briller1',e:'👓',navn:'Briller',sted:'oejne',pris:200},{id:'maske',e:'🎭',navn:'Maske',sted:'oejne',pris:1400},{id:'briller',e:'🕶️',navn:'Solbriller',sted:'oejne',pris:2400},
+ {id:'brille2',e:'🥽',navn:'Dykkerbriller',sted:'oejne',pris:5600},
+ {id:'bjaelde',e:'🔔',navn:'Bjælde',sted:'hals',pris:80},{id:'perler',e:'📿',navn:'Perlekæde',sted:'hals',pris:220},{id:'solsikke',e:'🌻',navn:'Solsikke',sted:'hals',pris:400},
+ {id:'gave',e:'💝',navn:'Hjertegave',sted:'hals',pris:700},{id:'vest',e:'🦺',navn:'Vest',sted:'hals',pris:1800},{id:'toerklaede',e:'🧣',navn:'Halstørklæde',sted:'hals',pris:3200},
+ {id:'medalje',e:'🏅',navn:'Medalje',sted:'hals',pris:6400},{id:'slips',e:'👔',navn:'Fin skjorte',sted:'hals',pris:9600},
+ {id:'f-graa',e:'🩶',navn:'Grå',sted:'farve',pris:100,krop:'#9a9a9a',lys:'#e2e2e2'},{id:'f-sort',e:'🖤',navn:'Sort',sted:'farve',pris:200,krop:'#2f2f33',lys:'#8a8a90'},
+ {id:'f-hvid',e:'🤍',navn:'Hvid',sted:'farve',pris:250,krop:'#f1f1ee',lys:'#ffffff',m:'lys'},{id:'f-roed',e:'❤️',navn:'Rød',sted:'farve',pris:300,krop:'#d8343a',lys:'#ffd0d0'},
+ {id:'f-orange',e:'🧡',navn:'Orange',sted:'farve',pris:300,krop:'#f08a24',lys:'#ffe2c0'},{id:'f-gul',e:'💛',navn:'Gul',sted:'farve',pris:350,krop:'#f5cf2f',lys:'#fff6c8'},
+ {id:'f-groen',e:'💚',navn:'Grøn',sted:'farve',pris:400,krop:'#3fae4a',lys:'#d4f5d0'},{id:'f-blaa',e:'💙',navn:'Blå',sted:'farve',pris:400,krop:'#3a78e0',lys:'#d0e2ff'},
+ {id:'f-lilla',e:'💜',navn:'Lilla',sted:'farve',pris:500,krop:'#8a4fd8',lys:'#e8d8ff'},{id:'f-pink',e:'🩷',navn:'Lyserød',sted:'farve',pris:500,krop:'#f27ab4',lys:'#ffe0ef'},
+ {id:'f-mint',e:'🍃',navn:'Mint',sted:'farve',pris:650,krop:'#5fd6b4',lys:'#e0fff4'},{id:'f-spoegelse',e:'👻',navn:'Spøgelse',sted:'farve',pris:3000,krop:'#e8eef8',lys:'#ffffff',m:'spoegelse'},
+ {id:'f-guld',e:'🏆',navn:'Guld',sted:'farve',pris:5000,krop:'#f0b72a',lys:'#ffe9a0',m:'guld'},{id:'f-regn',e:'🌈',navn:'Regnbue',sted:'farve',pris:8000,krop:'#ff4040',lys:'#ffffff',m:'regn'},
+ {id:'s-kage',e:'🍪',navn:'Småkager',sted:'skud',pris:50},{id:'s-gulerod',e:'🥕',navn:'Gulerødder',sted:'skud',pris:120},{id:'s-tennis',e:'🎾',navn:'Tennisbolde',sted:'skud',pris:200},
+ {id:'s-koed',e:'🍖',navn:'Kødstykker',sted:'skud',pris:300},{id:'s-sne',e:'❄️',navn:'Snefnug',sted:'skud',pris:400,spor:'❄️'},{id:'s-poelse',e:'🌭',navn:'Pølser',sted:'skud',pris:500},
+ {id:'s-pizza',e:'🍕',navn:'Pizza',sted:'skud',pris:700},{id:'s-fodbold',e:'⚽',navn:'Fodbolde',sted:'skud',pris:900},{id:'s-bobler',e:'🫧',navn:'Sæbebobler',sted:'skud',pris:1200,drej:false,spor:'🫧'},
+ {id:'s-hjerter',e:'💖',navn:'Hjerter',sted:'skud',pris:1600,drej:false,spor:'💕'},{id:'s-stjerne',e:'🌟',navn:'Stjerneskud',sted:'skud',pris:2500,spor:'✨'},
+ {id:'s-melon',e:'🍉',navn:'Kæmpemelon',sted:'skud',pris:3500,r:1.3},{id:'s-raket',e:'🚀',navn:'Raketter',sted:'skud',pris:5000,fart:1.35,drej:false,spor:'💨'},
+ {id:'s-regn',e:'🌈',navn:'Regnbuer',sted:'skud',pris:7000,drej:false,spor:'✨',r:1.15},{id:'s-ild',e:'🔥',navn:'Ildkugler',sted:'skud',pris:9000,drej:false,spor:'🔥',r:1.2},
+ {id:'s-diamant',e:'💎',navn:'Diamanter',sted:'skud',pris:12000,spor:'✨',fart:1.2},
+ {id:'p-poter',e:'🐾',navn:'Poter',sted:'spor',pris:150},{id:'p-blade',e:'🍂',navn:'Blade',sted:'spor',pris:300},{id:'p-blomster',e:'🌸',navn:'Blomster',sted:'spor',pris:450},
+ {id:'p-glimmer',e:'✨',navn:'Glimmer',sted:'spor',pris:600},{id:'p-sne',e:'❄️',navn:'Sne',sted:'spor',pris:750},{id:'p-bobler',e:'🫧',navn:'Bobler',sted:'spor',pris:900},
+ {id:'p-hjerter',e:'❤️',navn:'Hjerter',sted:'spor',pris:1100},{id:'p-noder',e:'🎵',navn:'Musik',sted:'spor',pris:1400},{id:'p-stjerner',e:'⭐',navn:'Stjerner',sted:'spor',pris:2000},
+ {id:'p-regn',e:'🌈',navn:'Regnbuer',sted:'spor',pris:4000}];
+// Standard (gratis, det man har uden at købe noget) for steder, der altid har noget
+var STANDARD={skud:{e:'🦴',navn:'Kødben'},farve:{e:'🐶',navn:'Brun'}};
 // Sætninger pr. trin. @ = det rigtige (med EN/ET), # = et forkert. Små ord er fra de 120 hyppigste, så vidt muligt
 var SAET={t:[['SE @','JEG VIL SE @','HAR DU @?'],['KAN DU SE @?','MÅ JEG FÅ @?','JEG VIL HAVE @'],['GIV MIG @ NU','HVOR ER DER @?','HAR DU SET @?'],['JEG VIL HAVE @, IKKE #','KAN DU SE @ TIL MIG?','MÅ VI FÅ @ MED HJEM?'],['JEG VIL IKKE HAVE #, MEN @','VI VIL SÅ GERNE HAVE @','HVIS DU GIVER MIG @, BLIVER JEG GLAD'],['GIV MIG IKKE #. GIV MIG @','MIN FAR HAR TABT @. KAN DU FINDE DEN?','JEG HAR SET #, MEN NU VIL JEG SE @']],
  s:[['JEG ER VED @','DU SER MIG VED @'],['JEG BOR VED @','GÅ HEN TIL @'],['FIND MIG VED @','KOM HEN TIL @'],['JEG ER VED @, IKKE VED #','DU KAN FINDE MIG VED @'],['JEG ER IKKE VED #, MEN VED @','JEG BLEV VÆK VED @'],['GÅ HEN TIL @, SÅ FINDER DU MIG','JEG VAR VED #, MEN NU ER JEG VED @']],
@@ -202,14 +239,23 @@ function rigtigt(x,y){
 function forkert(t){t.ryst=.7;opg.fejl++;stime=0;hand('nej');prikker(t.x,t.y-40,'❌',1);}
 function plus(n,x,y){point+=n;prik.push({e:'+'+n,x:x,y:y-20,vx:0,vy:-45,t:1.2});hand('bar')}
 function prikker(x,y,e,n){for(var i=0;i<(n||7);i++)prik.push({e:e,x:x,y:y,vx:n==1?0:Math.random()*200-100,vy:n==1?-30:Math.random()*-140,t:.9})}
-function skyd(h){if(h.koel>0||h.svim>0)return;var S=SKUD[nr];h.koel=S.vent;var v=Math.atan2(h.dy,h.dx);
- for(var i=0;i<S.antal;i++){var a=v+(i-(S.antal-1)/2)*.22;skud.push({x:h.x,y:h.y,vx:Math.cos(a)*520,vy:Math.sin(a)*520,t:1.4,r:S.r})}hand('skud')}
+// Det, spilleren har på fra butikken (eller null). Kun Buller (spiller 1) har butikkens ting
+function valgt(sted){var id=bru&&bru.pynt&&bru.pynt.paa[sted];if(!id)return null;for(var i=0;i<PYNT.length;i++)if(PYNT[i].id==id)return PYNT[i];return null}
+function skudE(){var K=valgt('skud');return K?K.e:STANDARD.skud.e}
+// Navnet på skuddet på bane n, fx "Raketter ×2" (banen giver antal og hast, butikken udseendet)
+function skudNavn(n){var S=SKUD[n],K=valgt('skud');if(!K)return S.navn;return K.navn+(S.antal>1?' ×'+S.antal:'')+(S.r>16?' (kæmpe)':'')+(S.vent<.3?' (hurtige)':'')}
+// Banen bestemmer antal og hast; butikkens skud bestemmer udseende og lidt størrelse, fart og spor
+function skyd(h){if(h.koel>0||h.svim>0)return;var S=SKUD[nr],K=h===hund?valgt('skud'):null;h.koel=S.vent;var v=Math.atan2(h.dy,h.dx),f=520*(K&&K.fart||1);
+ for(var i=0;i<S.antal;i++){var a=v+(i-(S.antal-1)/2)*.22;skud.push({x:h.x,y:h.y,vx:Math.cos(a)*f,vy:Math.sin(a)*f,t:1.4*520/f,r:S.r*(K&&K.r||1),e:K?K.e:STANDARD.skud.e,drej:!K||K.drej!==false,spor:K&&K.spor,sporT:0})}hand('skud')}
+// Små pynte-prikker, der bliver liggende lidt (spor efter Buller og efter skud). h = højde over jorden i 3D
+function spor(e,x,y,h){if(prik.length>160)return;prik.push({e:e,x:x+Math.random()*10-5,y:y+Math.random()*10-5,vx:0,vy:-6,t:.8,s:20,h:h,spor:1})}
 function afst(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
 function naermest(p){var hs=hunde().filter(function(h){return !h.fri});if(!hs.length)return null;return hs.reduce(function(a,b){return afst(a,p)<afst(b,p)?a:b})}
 function puffet(d){prikker(d.x,d.y,'💨');hand('puf');d.m=-2.5;if(puf<TAL.maxPuf){puf++;plus(TAL.puf,d.x,d.y)}}
 function bevaeg(h,inp,dt){h.svim=Math.max(0,h.svim-dt);h.fri=Math.max(0,h.fri-dt);h.koel-=dt;
  var l=Math.hypot(inp.x,inp.y);
- if(l>.15&&!h.svim){var f=Math.min(1,l);h.dx=inp.x/l;h.dy=inp.y/l;h.x=kl(h.x+h.dx*f*TAL.hundFart*dt,30,930);h.y=kl(h.y+h.dy*f*TAL.hundFart*dt,30,570)}
+ if(l>.15&&!h.svim){var f=Math.min(1,l);h.dx=inp.x/l;h.dy=inp.y/l;h.x=kl(h.x+h.dx*f*TAL.hundFart*dt,30,930);h.y=kl(h.y+h.dy*f*TAL.hundFart*dt,30,570);
+  if(h===hund){var P=valgt('spor');h.sporT=(h.sporT||0)-dt;if(P&&h.sporT<0){h.sporT=.09;spor(P.e,h.x-h.dx*20,h.y+18,4)}}}
  if(inp.skyd)skyd(h)}
 // Reddede unger går bag hunden og skyder af og til efter dyr (ikke når man skal vælge det rigtige dyr)
 function hjaelpere(){return reddet.filter(function(r){return r.hj})}
@@ -227,7 +273,7 @@ function trin(dt,inp,inp2){if(slutBane)return;tid+=dt;
  if(boss){boss.svim=Math.max(0,boss.svim-dt);var h=naermest(boss);if(!boss.svim&&h){var a=Math.atan2(h.y-boss.y,h.x-boss.x);boss.x=kl(boss.x+Math.cos(a)*bossV.fart*dt,240,900);boss.y=kl(boss.y+Math.sin(a)*bossV.fart*dt,60,540)}
   hunde().forEach(function(h){if(afst(boss,h)<62&&!h.fri){stoed(h);boss.svim=2.5}})}
  var foer=opg;
- for(var i=skud.length-1;i>=0;i--){var s=skud[i];s.x+=s.vx*dt;s.y+=s.vy*dt;s.t-=dt;if(ramt(s)||s.t<0||s.x<0||s.x>960||s.y<0||s.y>600)skud.splice(i,1);if(slutBane||opg!=foer)break}
+ for(var i=skud.length-1;i>=0;i--){var s=skud[i];s.x+=s.vx*dt;s.y+=s.vy*dt;s.t-=dt;if(s.spor&&(s.sporT-=dt)<0){s.sporT=.05;spor(s.spor,s.x,s.y,26)}if(ramt(s)||s.t<0||s.x<0||s.x>960||s.y<0||s.y>600)skud.splice(i,1);if(slutBane||opg!=foer)break}
  if(slutBane)return;
  if(opg!=foer)skud=[];
  ting.forEach(function(t){t.ryst=Math.max(0,t.ryst-dt)});
@@ -315,6 +361,45 @@ function studie(){mode='studie';var r=Object.keys(LYDE).map(function(k){return['
 
 </script>
 <script>
+/* faelles/udseende.js */
+// === FÆLLES: UDSEENDE fra butikken (farver på Buller, pynt og forhåndsvisning i butikken) ===
+// Tegner kun. Ændrer aldrig spillets tilstand. Bruges af 2D-tegningen og af butikken i både 2D og 3D.
+var EMOJIFONT='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif',FARVET={};
+function emTil(c,e,x,y,s){c.font=s+'px '+EMOJIFONT;c.textAlign='center';c.textBaseline='middle';c.fillText(e,x,y)}
+// Regnbue-farven skifter langsomt (24 trin, så billederne kan gemmes)
+function regnHue(t){return Math.floor(((t||0)*80%360)/15)*15}
+// Emojien e i farven F (fra PYNT, sted 'farve') som et lærred på 128 px. Bliver gemt, så det kun laves én gang
+function farvetEmoji(e,F,t){var hue=F.m=='regn'?regnHue(t):0,k=e+F.id+hue;if(FARVET[k])return FARVET[k];
+ var mk=function(){var c=document.createElement('canvas');c.width=c.height=128;return c},o=mk(),cv=mk(),x=cv.getContext('2d');
+ emTil(o.getContext('2d'),e,64,70,100);x.drawImage(o,0,0);
+ // 1) gråtoner (lysheden bliver), 2) lidt lysere, 3) farven ganges på, 4) kun hvor emojien er
+ x.globalCompositeOperation='saturation';x.fillStyle='#808080';x.fillRect(0,0,128,128);
+ x.globalCompositeOperation='screen';x.fillStyle=F.m=='lys'?'#9a9a9a':F.m=='spoegelse'?'#6a7a9a':'#3a3a3a';x.fillRect(0,0,128,128);
+ if(F.m!='lys'&&F.m!='spoegelse'){x.globalCompositeOperation='multiply';x.fillStyle=F.m=='regn'?'hsl('+hue+',90%,60%)':F.krop;x.fillRect(0,0,128,128)}
+ x.globalCompositeOperation='destination-in';x.drawImage(o,0,0);
+ return FARVET[k]=cv}
+// Tegner en hund (emoji e) med farve F i størrelse s med midten i (x,y). spejl = vend vandret
+function tegnFarvetHund(c,e,F,x,y,s,t,spejl){
+ if(!F){c.save();c.translate(x,y);if(spejl)c.scale(-1,1);emTil(c,e,0,0,s);c.restore();return}
+ var cv=farvetEmoji(e,F,t),w=s*1.28,a=c.globalAlpha;c.save();c.translate(x,y);if(spejl)c.scale(-1,1);
+ if(F.m=='spoegelse')c.globalAlpha=a*(.5+Math.sin((t||0)*3)*.12);c.drawImage(cv,-w/2,-w/2+s*.05,w,w);c.restore();c.globalAlpha=a;
+ // Guld glimter af og til
+ if(F.m=='guld'&&Math.sin((t||0)*2.3)>.4){var v=(t||0)*1.7;emTil(c,'✨',x+Math.cos(v)*s*.45,y-s*.3+Math.sin(v*1.3)*s*.2,s*.34)}}
+// Pynt oven på hunden (hoved, øjne, hals). s = hundens størrelse
+function tegnPynt(c,x,y,s,vaelg){var k=s/50,P;
+ P=vaelg('hals');if(P)emTil(c,P.e,x,y+24*k,24*k);P=vaelg('oejne');if(P)emTil(c,P.e,x,y-4*k,26*k);P=vaelg('hoved');if(P)emTil(c,P.e,x,y-30*k,30*k)}
+// Forhåndsvisning i butikken: Buller med alt det, der er på, et skud og et spor. pr = det, man kigger på lige nu (vises, selv om man ikke ejer det)
+function tegnForsmag(cv,pr,t){var c=cv.getContext('2d'),W=cv.width,H=cv.height;c.clearRect(0,0,W,H);
+ var vaelg=function(sted){return pr&&pr.sted==sted?pr:valgt(sted)},F=vaelg('farve'),S=vaelg('skud'),P=vaelg('spor'),x0=W*.22,y=H*.55,s=H*.5,i;
+ c.fillStyle='#0003';c.beginPath();c.ellipse(x0,y+s*.5,s*.45,s*.13,0,0,7);c.fill();c.fillStyle='#fff';
+ if(P)for(i=0;i<4;i++){c.globalAlpha=.3+i*.17;emTil(c,P.e,x0-s*1.1+i*s*.24,y+s*.45+Math.sin(t*4+i)*2,s*.26)}c.globalAlpha=1;
+ tegnFarvetHund(c,'🐶',F,x0,y,s,t,false);tegnPynt(c,x0,y,s,vaelg);
+ var sx=x0+s*.8+((t*170)%(W-x0-s*.9)),se=S?S.e:STANDARD.skud.e,ss=s*.42*(S&&S.r||1);
+ if(S&&S.spor)for(i=1;i<4;i++){c.globalAlpha=.6-i*.15;emTil(c,S.spor,sx-i*s*.3,y,s*.26)}c.globalAlpha=1;
+ c.save();c.translate(sx,y);c.rotate(S&&S.drej===false?(se=='🚀'?Math.PI/4:0):t*10);emTil(c,se,0,0,ss);c.restore()}
+
+</script>
+<script>
 /* faelles/skaerme.js */
 // === FÆLLES: SKÆRME (hvem spiller, menu, butik, historie, backup, voksen-side, pause) ===
 function nytSpil(){if(bru.spil)noter(bru.spil.point,bru.spil.nr);bru.spil=null;gemB();point=0;stime=0;seneste=[];nyRang=false;hist=nyHist();nr=0;historie(0)}
@@ -322,7 +407,7 @@ function fortsaet(){var g=bru.spil;point=g.point;stime=g.stime;seneste=[];nyRang
 function startBane(n){point=point||0;bru.spil={nr:n,point:point,stime:stime,hist:JSON.parse(JSON.stringify(hist))};gemB();nyBane(n);if(window.blade)blade();mode='spil';visOver(false);lydStart();bar()}
 function visOver(v){over.hidden=!v;over.style.justifyContent='';over.scrollTop=0;$('help').hidden=v;if(v)$('tekst').textContent=''}
 function tekstNu(){return opg.trin=='find'?opg.tekst:unge&&unge.ejer?'LØB HJEM MED MIG':'TAK! HENT MIG NU'}
-function bar(){if(!opg||!hund)return;$('bane').textContent='Bane '+(nr+1)+': '+VERDENER[verd].baner[nr];$('skud').textContent='🦴 '+SKUD[nr].navn;$('point').textContent='⭐ '+point;$('tekst').textContent=vis(tekstNu());$('besked').className=bru.trin>=TAL.smaaFraTrin?'smaa':''}
+function bar(){if(!opg||!hund)return;$('bane').textContent='Bane '+(nr+1)+': '+VERDENER[verd].baner[nr];$('skud').textContent=skudE()+' '+skudNavn(nr);var sk=$('skydknap');if(sk)sk.textContent=skudE();$('point').textContent='⭐ '+point;$('tekst').textContent=vis(tekstNu());$('besked').className=bru.trin>=TAL.smaaFraTrin?'smaa':''}
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
 function liste(nyId){var r=bru.rek;return r.length?'<h2 style="margin:0">Bedste spil</h2><ol>'+r.map(function(x){return'<li class="'+(x.id==nyId?'ny':'')+'">'+x.p+' point, bane '+x.b+' ('+new Date(x.id).toLocaleDateString('da-DK')+')</li>'}).join('')+'</ol>':''}
 function bjaelke(){return'<p>🏅 '+RANG[bru.trin-1]+(bru.trin<6?' → '+RANG[bru.trin]:'')+'</p><div class="bj"><i style="width:'+Math.round(Math.min(1,andel(bru.trin)/NYTTRIN)*100)+'%"></i></div>'}
@@ -332,17 +417,29 @@ var AV=['🐶','🐩','🦊','🐱','🐰','🦄','🐯','🐼'],valgtAv='🐶';
 function nyside(){mode='ny';valgtAv='🐶';over.innerHTML='<h1>HVAD HEDDER DU?</h1><input id="navn" maxlength="12" autocomplete="off" aria-label="Navn"><div class="rk av">'+AV.map(function(a){return'<button data-v="'+a+'" class="'+(a==valgtAv?'on':'')+'">'+a+'</button>'}).join('')+'</div><div class="rk"><button class="go" data-a="opret">KLAR</button><button data-a="hvem">Tilbage</button></div>';$('navn').focus()}
 function opret(){var n=$('navn').value.trim();if(!n){$('navn').focus();return}bru=nyBruger(n,valgtAv);menu()}
 function menu(){mode='menu';hund=null;visOver(true);over.innerHTML='<div style="font-size:60px">'+esc(bru.av)+'</div><h1>Hej '+esc(bru.navn)+'!</h1>'+bjaelke()+'<p>'+(bru.spil&&bru.spil.hist?'I er midt i en historie i '+VERDENER[bru.spil.hist.v].navn.toLowerCase()+' '+BOSSER[bru.spil.hist.v].e:'Næste historie foregår i '+VERDENER[bru.trin-1].navn.toLowerCase()+' '+BOSSER[bru.trin-1].e)+'</p><p>Hundebanden har reddet '+bru.reddetI+' unger'+(bru.venner.length?' og fået disse venner: '+bru.venner.join(' '):'')+'</p><p>'+(erTouch?'Træk i venstre side: løb &nbsp; Tryk i højre side: skyd':'Piletaster: løb &nbsp; Mellemrum: skyd &nbsp; H: hør beskeden &nbsp; P: pause'+(toSpillere?'<br>Spiller 2: WASD løb &nbsp; F skyd':''))+'</p><div class="rk">'+(bru.spil?'<button class="go" data-a="fort">FORTSÆT BANE '+(bru.spil.nr+1)+'</button><button data-a="spil">Nyt spil</button>':'<button class="go" data-a="spil">SPIL</button>')+'<button data-a="butik">🛍️ Butik (⭐ '+bru.penge+')</button>'+(erTouch?'':'<button data-a="to" class="'+(toSpillere?'on':'')+'">👥 2 spillere: '+(toSpillere?'til':'fra')+'</button>')+'<button data-a="studie">🎤 Lydstudie</button><button data-a="hvem">Skift spiller</button></div>'+liste()}
-function butik(){mode='butik';var P=bru.pynt;over.innerHTML='<h1>Butik</h1><p>Du har ⭐ '+bru.penge+'. Tryk for at købe eller tage på.</p><div class="butik">'+PYNT.map(function(p){var ejer=P.ejer.indexOf(p.id)>=0,paa=P.paa[p.sted]==p.id;
-  return'<button data-k="'+p.id+'" class="'+(paa?'paa':!ejer&&p.pris>bru.penge?'dyr':'')+'"><b>'+p.e+'</b>'+p.navn+'<small>'+(paa?'På (tryk for at tage af)':ejer?'Tag på':'⭐ '+p.pris)+'</small></button>'}).join('')+'</div><button data-a="tilbage">Tilbage</button>';over.style.justifyContent='flex-start'}
-function koeb(id){var p=PYNT.filter(function(x){return x.id==id})[0],P=bru.pynt;
- if(P.ejer.indexOf(id)<0){if(p.pris>bru.penge){lyd('nej');return}bru.penge-=p.pris;P.ejer.push(id);P.paa[p.sted]=id;lyd('hjem')}
- else if(P.paa[p.sted]==id)delete P.paa[p.sted];else P.paa[p.sted]=id;gemB();butik()}
+// Butikken: faner (hoved, øjne, hals, farver, skud, spor). Øverst ses Buller med det, der er på (og det, man sidst trykkede på)
+var butikFane='hoved',butikSe=null,butikBesked='';
+function butik(){mode='butik';var P=bru.pynt,varer=PYNT.filter(function(p){return p.sted==butikFane}),std=STANDARD[butikFane];
+ var knap=function(p){var ejer=P.ejer.indexOf(p.id)>=0,paa=P.paa[p.sted]==p.id,kan=p.pris<=bru.penge;
+  return'<button data-k="'+p.id+'" class="'+(paa?'paa':ejer?'ejer':kan?'kan':'dyr')+(butikSe&&butikSe.id==p.id?' set':'')+'"><b>'+p.e+'</b>'+p.navn+'<small>'+(paa?'✅ På':ejer?'Tag på':'⭐ '+p.pris)+'</small></button>'};
+ over.innerHTML='<h1>Butik</h1><div class="butiktop"><canvas id="forsmag" width="440" height="150" aria-hidden="true"></canvas><div><p style="font-size:28px;font-weight:800">⭐ '+bru.penge+'</p><p id="bbesked">'+esc(butikBesked)+'</p></div></div>'+
+  '<div class="rk faner">'+KATEGORIER.map(function(k){var n=PYNT.filter(function(p){return p.sted==k[0]}),ej=n.filter(function(p){return P.ejer.indexOf(p.id)>=0}).length;
+   return'<button data-f="'+k[0]+'" class="'+(k[0]==butikFane?'on':'')+'">'+k[1]+' '+k[2]+' <small>'+ej+'/'+n.length+'</small></button>'}).join('')+'</div>'+
+  '<div class="butik">'+(std?'<button data-k="std" class="'+(P.paa[butikFane]?'ejer':'paa')+'"><b>'+std.e+'</b>'+std.navn+'<small>'+(P.paa[butikFane]?'Tag på':'✅ På')+'</small></button>':'')+varer.map(knap).join('')+'</div><button data-a="tilbage">Tilbage</button>';
+ over.style.justifyContent='flex-start';butikBesked=''}
+function koeb(id){var P=bru.pynt;butikBesked='';
+ if(id=='std'){delete P.paa[butikFane];butikSe=null;gemB();butik();return}
+ var p=PYNT.filter(function(x){return x.id==id})[0];if(!p)return;butikSe=p;
+ if(P.ejer.indexOf(id)<0){if(p.pris>bru.penge){lyd('nej');butikBesked='Du mangler ⭐ '+(p.pris-bru.penge)+' til '+p.navn.toLowerCase()+'. Se, hvordan det ser ud!';butik();return}
+  bru.penge-=p.pris;P.ejer.push(id);P.paa[p.sted]=id;lyd('hjem');butikBesked='Du har købt '+p.e+' '+p.navn.toLowerCase()+'!'}
+ else if(P.paa[p.sted]==id){delete P.paa[p.sted];butikSe=null}else P.paa[p.sted]=id;gemB();butik()}
+function forsmag(t){var cv=$('forsmag');if(cv&&window.tegnForsmag)tegnForsmag(cv,butikSe&&bru.pynt.paa[butikSe.sted]!=butikSe.id?butikSe:null,t)}
 function rangTekst(){if(!nyRang)return'';nyRang=false;return'<p style="font-size:28px;font-weight:800;color:#ffd54a">🏅 NY RANG: '+RANG[bru.trin-1].toUpperCase()+'!</p><p>Næste spil foregår i '+VERDENER[bru.trin-1].navn.toLowerCase()+'.</p>'}
 function tjen(){bru.penge+=point-baneStart;baneStart=point}
 function banevundet(){mode='vundet';skud=[];tjen();
  if(nr==4){if(bru.venner.indexOf(bossV.e)<0)bru.venner.push(bossV.e);slut('DU VANDT!',hn(bossV.n)+' er blevet Hundebandens ven. '+bossV.e+'💛');historie(5);return}
  bru.spil={nr:nr+1,point:point,stime:stime};gemB();visOver(true);
- over.innerHTML='<div style="font-size:60px">🐶'+reddet.map(function(r){return r.e}).join('')+'</div><h1>BANEN ER KLARET</h1>'+rangTekst()+bjaelke()+'<p>⭐ '+point+' point</p><p>Nyt skud: 🦴 '+SKUD[nr+1].navn+'</p><button class="go" data-a="naeste">VIDERE</button><button data-a="menu">Gem og stop</button>'}
+ over.innerHTML='<div style="font-size:60px">🐶'+reddet.map(function(r){return r.e}).join('')+'</div><h1>BANEN ER KLARET</h1>'+rangTekst()+bjaelke()+'<p>⭐ '+point+' point</p><p>Nyt skud: '+skudE()+' '+skudNavn(nr+1)+'</p><button class="go" data-a="naeste">VIDERE</button><button data-a="menu">Gem og stop</button>'}
 // Én side pr. kapitel: 0 = start, 1-4 = før banerne, 5 = slutningen
 var slutHtml='';
 function historie(k){var H=historieTekst(k,bru.navn+(toSpillere?', Buller og Bamse':' og Buller')),titel=H.titel,tekst=H.tekst,scene=H.scene,knap=k<5?'START':'SE POINT';if(k==5)slutHtml=over.innerHTML;
@@ -376,7 +473,7 @@ var titelTryk=0;
 over.onclick=function(e){if(mode=='hvem'&&e.target.tagName=='H1'&&++titelTryk>=5){titelTryk=0;voksen();return}
  var b=e.target.closest('button');if(!b)return;var d=b.dataset;
  if(d.a=='spil')nytSpil();else if(d.a=='naeste'){nr++;historie(nr)}else if(d.a=='hist'){if(window.speechSynthesis)speechSynthesis.cancel();startBane(nr)}else if(d.a=='laes'){sig(over.dataset.tekst);return}else if(d.a=='point'){if(window.speechSynthesis)speechSynthesis.cancel();mode='slut';over.innerHTML=slutHtml}else if(d.a=='menu')menu();else if(d.a=='fort')fortsaet();else if(d.a=='hvem')hvem();else if(d.a=='ny'){nyside();return}else if(d.a=='opret'){opret();if(mode=='ny')return}else if(d.a=='tilbage')menu();
- else if(d.a=='butik')butik();else if(d.k)koeb(d.k);else if(d.a=='to'){toSpillere=toSpillere?0:1;gem('ghb-to',toSpillere);menu()}
+ else if(d.a=='butik'){butikSe=null;butikBesked='';butik()}else if(d.k)koeb(d.k);else if(d.f){butikFane=d.f;butikSe=null;butik()}else if(d.a=='to'){toSpillere=toSpillere?0:1;gem('ghb-to',toSpillere);menu()}
  else if(d.a=='backup')backup();else if(d.a=='gemfil')gemFil();else if(d.a=='hentfil')$('fil').click();else if(d.a=='kopier'){kopier();return}else if(d.a=='indlaes'){indlaes($('kode').value);return}
  else if(d.b){bru=brugere.filter(function(b){return b.id==d.b})[0];titelTryk=0;menu()}else if(d.v){valgtAv=d.v;over.querySelectorAll('[data-v]').forEach(function(k){k.className=k.dataset.v==valgtAv?'on':''});return}
  else if(d.x){if(b.dataset.sikker){brugere=brugere.filter(function(b){return b.id!=d.x});gemB();voksen()}else{b.dataset.sikker=1;b.textContent='Tryk igen for at slette alt'}return}
@@ -568,11 +665,14 @@ var PYNTPLADS={hoved:[0,14,-2,26],oejne:[0,4,10,20],hals:[0,-14,8,18]};
 function pyntHund(f){var paa=bru&&bru.pynt?bru.pynt.paa:{},k=JSON.stringify(paa);if(f.userData.pynt===k)return;f.userData.pynt=k;var h=f.userData.hoved;
  h.children.filter(function(c){return c.isSprite}).forEach(function(c){h.remove(c)});
  Object.keys(PYNTPLADS).forEach(function(sted){var id=paa[sted];if(!id)return;var P=PYNT.filter(function(p){return p.id==id})[0],q=PYNTPLADS[sted],sp=sprite3(P.e,q[3]);sp.position.set(q[0],q[1],q[2]);sp.renderOrder=2;h.add(sp)})}
+// Farver fra butikken: Buller får egne materialer. Regnbue skifter farve, guld skinner, spøgelse er gennemsigtig
+function farve3(f,F){var nye={};f.traverse(function(o){if(!o.isMesh||!o.material.color)return;var hex='#'+o.material.color.getHexString();if(hex!=F.krop&&hex!=F.lys)return;
+ var k=hex+o.material.uuid;if(!nye[k]){var m=o.material.clone();if(F.m=='spoegelse'){m.transparent=true;m.opacity=.55}if(F.m=='guld')m.emissive=new THREE.Color('#6a4a00');nye[k]=m;if(F.m=='regn'&&hex==F.krop)(f.userData.regn=f.userData.regn||[]).push(m)}o.material=nye[k];if(F.m=='spoegelse')o.castShadow=false})}
 function opdater3(){var t=tid;
- synk(hund?hunde():[],hundKort,function(h){var f=h.e=='🐕'?hundFig('#5a4030','#d8c0a0'):hundFig('#c8894a','#ffffff');f.scale.setScalar(1.7);f.userData.x=h.x;f.userData.y=h.y;return f},
+ synk(hund?hunde():[],hundKort,function(h){var F=h===hund?valgt('farve'):null,f=h.e=='🐕'?hundFig('#5a4030','#d8c0a0'):F?hundFig(F.krop,F.lys):hundFig('#c8894a','#ffffff');if(F&&F.m)farve3(f,F);f.scale.setScalar(1.7);f.userData.x=h.x;f.userData.y=h.y;return f},
   function(h,f){var dx=h.x-f.userData.x,dy=h.y-f.userData.y;f.userData.x=h.x;f.userData.y=h.y;f.position.copy(W3(h.x,h.y));f.rotation.z=h.svim?Math.sin(t*14)*.4:0;
    var a=Math.atan2(h.dx,h.dy),d=a-f.rotation.y;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;f.rotation.y+=d*.3;
-   f.visible=!(h.fri&&Math.sin(t*18)>0);animer(f,Math.abs(dx)+Math.abs(dy)>.1,t);if(h===hund)pyntHund(f)});
+   f.visible=!(h.fri&&Math.sin(t*18)>0);animer(f,Math.abs(dx)+Math.abs(dy)>.1,t);if(h===hund)pyntHund(f);if(f.userData.regn)f.userData.regn.forEach(function(m){m.color.setHSL((t*.22)%1,.8,.55)})});
  synk(dyr||[],dyrKort,function(d){var f=DYRFIG[d.d[1]]();f.scale.setScalar(1.8);return f},
   function(d,f){f.visible=d.m>0&&!(d.ind&&Math.sin(t*20)>0);if(!f.visible)return;f.position.copy(W3(d.x+(d.ryst?Math.sin(t*45)*8:0),d.y));retning(f,Math.cos(d.v),Math.sin(d.v));animer(f,true,t+d.x*.01)});
  synk(ting||[],tingKort,function(o){return papfigur(o.w[1],opg&&opg.type=='s'?96:76,true)},function(o,f){f.position.copy(W3(o.x+(o.ryst?Math.sin(t*45)*8:0),o.y))});
@@ -582,7 +682,9 @@ function opdater3(){var t=tid;
  synk(unge?[unge]:[],ungeKort,function(u){var g=papfigur(u.e,54);var bur=new THREE.Group();bur.name='bur';for(var i=0;i<8;i++){var a=i/8*Math.PI*2;roer(bur,1.6,1.6,52,'#5b3a1c',Math.cos(a)*26,26,Math.sin(a)*26)}
    var top=roer(bur,28,28,4,'#5b3a1c',0,52,0);g.add(bur);var b=sprite3('💬',26);b.name='boble';g.add(b);return g},
   function(u,f){f.position.copy(W3(u.x,u.y));f.getObjectByName('bur').visible=!!u.fanget;var b=f.getObjectByName('boble');b.visible=!u.fanget&&!u.ejer;b.position.set(24,66+Math.sin(t*5)*4,0);f.getObjectByName('e').position.y=28+(u.ejer?Math.abs(Math.sin(t*12))*6:0)});
- synk(skud||[],skudKort,function(s){var g=new THREE.Group(),sp=sprite3(s.hj?'⭐':'🦴',s.r*2.6);sp.name='e';g.add(sp);return g},function(s,f){f.position.copy(W3(s.x,s.y,26));f.getObjectByName('e').material.rotation=t*14});
+ synk(skud||[],skudKort,function(s){var g=new THREE.Group(),sp=sprite3(s.hj?'⭐':s.e||'🦴',s.r*2.6);sp.name='e';g.add(sp);return g},function(s,f){f.position.copy(W3(s.x,s.y,26));var a=0;
+  if(s.drej===false&&s.e=='🚀'){var p0=proj3(s.x,s.y,26),p1=proj3(s.x+s.vx*.05,s.y+s.vy*.05,26);a=-Math.atan2(p1[1]-p0[1],p1[0]-p0[0])-Math.PI/4}
+  f.getObjectByName('e').material.rotation=s.drej===false?a:t*14});
  synk(boss&&bossV?[boss]:[],bossKort,function(b){var f=BOSSFIG[bossV.e]();f.scale.setScalar(1.3);f.userData.x=b.x;f.userData.y=b.y;f.userData.hjerter=[];
    for(var i=0;i<TAL.bossOpgaver;i++){var sp=sprite3('🖤',22);sp.position.set(-36+i*24,120,0);f.add(sp);f.userData.hjerter.push(sp)}return f},
   function(b,f){var dx=b.x-f.userData.x,dy=b.y-f.userData.y;f.userData.x=b.x;f.userData.y=b.y;f.position.copy(W3(b.x,b.y));retning(f,dx,dy);f.rotation.z=b.svim>2?Math.sin(t*10)*.15:0;animer(f,!b.svim,t);
@@ -593,8 +695,8 @@ var g=$('c').getContext('2d');
 function em(e,x,y,s){g.font=s+'px "Apple Color Emoji","Segoe UI Emoji",sans-serif';g.fillText(e,x,y)}
 function proj3(x,y,h){var v=W3(x,y,h==null?40:h).project(R3.camera);return [(v.x+1)/2*960,(1-v.y)/2*600]}
 function overlag3(){g.clearRect(0,0,960,600);g.textAlign='center';g.textBaseline='middle';
- (prik||[]).forEach(function(p){var q=proj3(p.x,p.y,50);g.globalAlpha=Math.min(1,p.t*2);
-  if(p.e[0]=='+'){g.font='800 26px "Avenir Next",sans-serif';g.lineWidth=4;g.strokeStyle='#0008';g.strokeText(p.e,q[0],q[1]);g.fillStyle='#ffd54a';g.fillText(p.e,q[0],q[1])}else{g.fillStyle='#fff';em(p.e,q[0],q[1],26)}g.globalAlpha=1});
+ (prik||[]).forEach(function(p){var q=proj3(p.x,p.y,p.h!=null?p.h:50);g.globalAlpha=Math.min(1,p.t*2);
+  if(p.e[0]=='+'){g.font='800 26px "Avenir Next",sans-serif';g.lineWidth=4;g.strokeStyle='#0008';g.strokeText(p.e,q[0],q[1]);g.fillStyle='#ffd54a';g.fillText(p.e,q[0],q[1])}else{g.fillStyle='#fff';em(p.e,q[0],q[1],p.s||26)}g.globalAlpha=1});
  if(hund&&nr==4&&opgNr==0&&tid<4&&!boss){var q=proj3(880,90,40);g.globalAlpha=Math.min(1,4-tid);em(BOSSER[verd].e,q[0],q[1],64);g.globalAlpha=1}
 }
 
@@ -608,7 +710,7 @@ function drawWorld(){bygBane3();opdater3();R3.tegn();overlag3()}
 // === FÆLLES: SPILLETS HJERTESLAG ===
 // Kører hver frame: logikken (trin), så det logikken fortalte (EV), så tegning. Skal indlæses sidst.
 function behandl(){var ev=EV,b=false;EV=[];ev.forEach(function(e){if(e=='bar')b=true;else if(e=='gem')gemB();else if(e=='bane')banevundet();else lyd(e)});if(b)bar()}
-var foer=0;function loop(t){var dt=Math.min(.05,(t-foer)/1000||0);foer=t;document.body.classList.toggle('spiller',mode=='spil');tilpasRamme();if(mode=='spil')trin(dt,INPUT,INPUT2);behandl();drawWorld();requestAnimationFrame(loop)}
+var foer=0;function loop(t){var dt=Math.min(.05,(t-foer)/1000||0);foer=t;document.body.classList.toggle('spiller',mode=='spil');tilpasRamme();if(mode=='spil')trin(dt,INPUT,INPUT2);behandl();drawWorld();if(mode=='butik')forsmag(t/1000);requestAnimationFrame(loop)}
 if(window.blade)blade();hvem();requestAnimationFrame(loop);
 
 </script>
